@@ -31,7 +31,7 @@ The current pre-release is source-only. See the [development guide](docs/develop
 1. Download the DEB and run the following command in the download directory:
 
    ```bash
-   sudo apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
+   sudo apt install './kurocapture_0.1.6.beta1+runtime1_amd64.deb'
    ```
 
 2. Initialize the runtime (internet access required, no sudo):
