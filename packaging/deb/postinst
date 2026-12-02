@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    configure|abort-upgrade|abort-remove|abort-deconfigure)
+        path="${DPKG_ROOT:-}/usr/lib/kurocapture/launch.lease"
+        if [ -f "$path" ]; then
+            chmod 644 "$path"
+        fi
+        ;;
+esac

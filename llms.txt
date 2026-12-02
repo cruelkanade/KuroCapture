@@ -1,0 +1,14 @@
+# KuroCapture
+
+> KuroCapture is a native screen capture and annotation tool for Ubuntu 22.04 GNOME/X11 on amd64.
+
+KuroCapture supports original-pixel region capture, annotation and privacy covers, manual scrolling capture, pinning, local OCR and region GIF export. The background application is started and controlled with the kurocapture command.
+
+- [README](README.md)
+- [简体中文](README.zh-CN.md)
+- [Installation](docs/installation.md)
+- [Feature matrix](docs/feature-matrix.md)
+- [License](LICENSE)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+The upstream Kapture source at kapture.py is kept for reference. KuroCapture's application source is in src/kurocapture.

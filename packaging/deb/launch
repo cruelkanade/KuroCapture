@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+entry=$(/usr/bin/readlink -f -- "$0")
+prefix=${entry%/bin/kurocapture}
+exec /usr/bin/python3.10 -I "$prefix/lib/kurocapture/bootstrap.py" "$@"

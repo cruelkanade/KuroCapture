@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    remove|upgrade|deconfigure)
+        path="${DPKG_ROOT:-}/usr/lib/kurocapture/launch.lease"
+        [ -f "$path" ] || exit 0
+        # The lease belongs to the package. User folders and session settings are untouched.
+        exec 9<"$path"
+        if ! flock -xn 9; then
+            echo 'Quit all running packaged KuroCapture instances before continuing.' >&2
+            exit 1
+        fi
+        chmod 000 "$path"
+        ;;
+esac

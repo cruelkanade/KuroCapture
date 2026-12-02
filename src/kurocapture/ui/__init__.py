@@ -1,0 +1,1 @@
+"""KuroCapture Qt widgets."""

@@ -1,0 +1,67 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+*.swo
+*~
+
+# Local credentials, settings, and runtime state
+.env
+.env.*
+!.env.example
+/.config/
+/.cache/
+/.local/
+/runtime/
+*.sock
+*.log
+*.tmp
+*.bak
+*.pem
+*.key
+/ocr.json
+/settings.json
+/shortcuts.json
+core
+core.[0-9]*
+
+# Local OCR model weights and language data
+*.onnx
+*.safetensors
+*.gguf
+*.traineddata
+*.pt
+*.pth
+
+# Local screenshots and recordings. Keep reviewed project artwork and documentation.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.mp4
+*.webm
+!/assets/branding/kurocapture-master.png
+!/src/kurocapture/ui/assets/kurocapture-*.png
+!/docs/images/v[0-9]*.png
+
+# Build artifacts
+*.deb
+build/
+dist/
