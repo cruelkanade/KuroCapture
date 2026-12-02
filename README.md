@@ -18,7 +18,7 @@
 
 ![KuroCapture appearance settings in English](docs/images/v0.1.6d-settings-en.png)
 
-Screenshot: actual interface with synthetic content.
+
 
 ## Install and use
 
@@ -26,36 +26,42 @@ Requires Ubuntu 22.04 LTS (amd64), GNOME and an **X11** session.
 
 The current pre-release is source-only. See the [development guide](docs/development.md) to run from source. Do not run the legacy Kapture `install.sh`.
 
-### DEB installation (when available)
+### DEB installation
 
-The lightweight DEB contains the application and its resources. APT installs system dependencies; `setup-runtime` installs pinned Python dependencies into a user-level virtual environment.
+1. Download the DEB and run the following command in the download directory:
 
-```bash
-sha256sum -c 'kurocapture_0.1.6~beta1+runtime1_amd64.deb.sha256' &&
-sudo apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
-```
+   ```bash
+   sudo apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
+   ```
 
-As a regular user (without sudo):
+2. Initialize the runtime (internet access required, no sudo):
 
-```bash
-kurocapture setup-runtime
-kurocapture show
-```
+   ```bash
+   kurocapture setup-runtime
+   ```
 
-KuroCapture can also be opened from the application menu. Runtime setup requires internet access with the default PyPI configuration.
+3. Open KuroCapture from the application menu or run:
 
-To update, quit KuroCapture, install the new DEB and run `kurocapture setup-runtime` again.
+   ```bash
+   kurocapture show
+   ```
 
-To uninstall:
+APT installs system dependencies. Runtime setup automatically installs the required Python packages into a separate virtual environment.
+
+### Update
+
+Quit KuroCapture, install the new DEB and run `kurocapture setup-runtime` again.
+
+### Uninstall
 
 ```bash
 kurocapture quit
 sudo apt remove kurocapture
 ```
 
-Uninstalling retains user settings and the runtime environment. Tesseract language data and system FFmpeg support local OCR and GIF export.
+User settings and the runtime environment are retained.
 
-[Installation details](docs/installation.md)
+[Installation details and checksum verification](docs/installation.md)
 
 ## Scrolling Capture Tips
 

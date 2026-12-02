@@ -18,7 +18,7 @@
 
 ![KuroCapture 简体中文外观设置](docs/images/v0.1.6d-settings-zh.png)
 
-截图为实际界面，使用合成测试内容。
+
 
 ## 安装和使用
 
@@ -26,36 +26,42 @@
 
 当前预发布仅提供源码。源码运行方式见[开发文档](docs/development.md)，请勿运行原 Kapture 的 `install.sh`。
 
-### DEB 安装（安装包发布后）
+### DEB 安装
 
-轻量 DEB 仅包含应用及其资源。APT 安装系统依赖，`setup-runtime` 将锁定的 Python 依赖安装到用户级虚拟环境。
+1. 下载 DEB 安装包，在下载目录执行：
 
-```bash
-sha256sum -c 'kurocapture_0.1.6~beta1+runtime1_amd64.deb.sha256' &&
-sudo apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
-```
+   ```bash
+   sudo apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
+   ```
 
-以普通用户身份执行（无需 sudo）：
+2. 初始化运行环境（需要联网，无需 sudo）：
 
-```bash
-kurocapture setup-runtime
-kurocapture show
-```
+   ```bash
+   kurocapture setup-runtime
+   ```
 
-也可从应用菜单启动。默认通过 PyPI 初始化运行环境，需要联网。
+3. 从应用菜单启动 KuroCapture，或执行：
 
-更新时先退出程序，安装新版 DEB，再运行 `kurocapture setup-runtime`。
+   ```bash
+   kurocapture show
+   ```
 
-卸载：
+APT 自动安装系统依赖，初始化命令自动在独立虚拟环境中安装所需 Python 依赖。
+
+### 更新
+
+退出 KuroCapture，安装新版 DEB，再运行 `kurocapture setup-runtime`。
+
+### 卸载
 
 ```bash
 kurocapture quit
 sudo apt remove kurocapture
 ```
 
-卸载保留用户设置及运行环境。Tesseract 语言包和系统 FFmpeg 分别用于本地 OCR 和 GIF 导出。
+卸载默认保留用户设置及运行环境。
 
-[安装详情](docs/installation.md)
+[安装详情与校验说明](docs/installation.md)
 
 ## 长截图使用建议
 
