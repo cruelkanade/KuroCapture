@@ -7,8 +7,8 @@
 在下载目录校验 DEB，再由有安装权限的终端安装。
 
 ```bash
-sha256sum -c 'kurocapture_0.1.6~beta1+runtime1_amd64.deb.sha256'
-apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
+sha256sum -c 'kurocapture_0.1.6.beta1+runtime1_amd64.deb.sha256'
+apt install './kurocapture_0.1.6.beta1+runtime1_amd64.deb'
 ```
 
 用普通桌面用户初始化 Python 运行环境并启动。依赖由独立虚拟环境使用，默认从 PyPI 下载。已有锁定 wheel 的用户可用 `kurocapture setup-runtime --wheelhouse /path/to/wheels` 离线安装。
