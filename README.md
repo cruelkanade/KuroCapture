@@ -3,31 +3,66 @@
 
   # KuroCapture
 
-  Native screen capture, annotation, and manual scrolling capture for Ubuntu GNOME/X11.
+  Screen capture, annotation, and manual scrolling capture for Ubuntu GNOME/X11. (PixPin Linux fake Edition)
+
+  English | [简体中文](README.zh-CN.md)
 </div>
 
 ## Features
 
 - Capture a region at its original physical pixel resolution. Use a single monitor or a supported contiguous, same-DPR span across monitors.
-- Annotate with shapes, arrows, text and a pen. Apply mosaic or opaque privacy covers before exporting, pinning or recognizing text.
+- Annotate with shapes, arrows, text and a pen. Apply mosaic or opaque covers before exporting, pinning or recognizing text.
 - Scroll manually while KuroCapture matches and stitches frames. Pause, resume and review before exporting.
 - Pin an image on the desktop, recognize QR codes and record a selected area as GIF. Tesseract OCR runs locally by default. Optional OCR providers require explicit configuration.
 - Start in the background, capture from the tray, and configure keyboard shortcuts, accent color and independent UI scales.
 
 ![KuroCapture appearance settings in English](docs/images/v0.1.6d-settings-en.png)
 
-The screenshots use the real Qt Widgets interface and synthetic content.
+Screenshot: actual interface with synthetic content.
 
 ## Install and use
 
-Requirements are Ubuntu 22.04 LTS (amd64), GNOME and an **X11** session. APT installs Python 3.10, virtual environment support and the system libraries. Install the DEB from an administrator terminal.
+Requires Ubuntu 22.04 LTS (amd64), GNOME and an **X11** session.
+
+The current pre-release is source-only. See the [development guide](docs/development.md) to run from source. Do not run the legacy Kapture `install.sh`.
+
+### DEB installation (when available)
+
+The lightweight DEB contains the application and its resources. APT installs system dependencies; `setup-runtime` installs pinned Python dependencies into a user-level virtual environment.
 
 ```bash
-sha256sum -c 'kurocapture_0.1.6~beta1+runtime1_amd64.deb.sha256'
-apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
+sha256sum -c 'kurocapture_0.1.6~beta1+runtime1_amd64.deb.sha256' &&
+sudo apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
 ```
 
-As your regular desktop user, run `kurocapture setup-runtime` to install the locked Python dependencies into a private virtual environment. Then open KuroCapture from the application menu or run `kurocapture show`. For updates, quit KuroCapture, install the new DEB and run the setup command again. To uninstall, quit and run `apt remove kurocapture` from an administrator terminal. The user environment and settings are retained. Tesseract language data and system FFmpeg provide optional local OCR and GIF export. [Installation details](docs/installation.md) · [Development environment](docs/development.md)
+As a regular user (without sudo):
+
+```bash
+kurocapture setup-runtime
+kurocapture show
+```
+
+KuroCapture can also be opened from the application menu. Runtime setup requires internet access with the default PyPI configuration.
+
+To update, quit KuroCapture, install the new DEB and run `kurocapture setup-runtime` again.
+
+To uninstall:
+
+```bash
+kurocapture quit
+sudo apt remove kurocapture
+```
+
+Uninstalling retains user settings and the runtime environment. Tesseract language data and system FFmpeg support local OCR and GIF export.
+
+[Installation details](docs/installation.md)
+
+## Scrolling Capture Tips
+
+- If stitching frequently fails while scrolling, reduce the capture interval from the default 100 ms to 60 ms in Settings → Scrolling Capture.
+- Avoid including fixed navigation bars and dynamic content in the capture area whenever possible.
+- A shorter capture interval can improve stitching reliability but may increase CPU usage.
+- If scrolling too quickly causes missing content, scroll back to the last successfully matched position before continuing.
 
 ## Dependency security
 
@@ -35,7 +70,7 @@ Pinned Qt 6.8.3 is covered by security advisories, including those for QtSvg and
 
 ## Compatibility and privacy
 
-Verification covers Ubuntu GNOME/X11 on amd64. Mixed-DPR cross-screen selections are limited. Scrolling capture and GIF use single-screen regions. A clean Jammy VM installation remains pending. Model-based OCR and live remote providers have limited validation. Remote OCR sends the final composite after the user acknowledges the configured destination. [Privacy](docs/privacy.md) · [Feature matrix](docs/feature-matrix.md)
+Verification covers Ubuntu GNOME/X11 on amd64. Mixed-DPR cross-screen selections are limited. Scrolling capture and GIF use single-screen regions. A clean Jammy VM installation remains pending. Model-based OCR and live remote providers have limited validation. Remote OCR sends the final composite only after the user confirms the configured destination. Use opaque covers rather than mosaic for sensitive content. [Privacy](docs/privacy.md) · [Feature matrix](docs/feature-matrix.md)
 
 ## License
 
