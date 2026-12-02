@@ -26,5 +26,5 @@ def application_command(*args):
     location = Path(__file__).resolve().parents[1]
     bootstrap = location.parent / "bootstrap.py"
     if location.name == "python" and bootstrap.is_file():
-        return (sys.executable, "-I", str(bootstrap), *args)
+        return ("/usr/bin/python3.10", "-I", str(bootstrap), *args)
     return (sys.executable, "-m", APP_ID, *args)

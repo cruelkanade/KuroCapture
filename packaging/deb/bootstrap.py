@@ -1,8 +1,9 @@
-"""Entrypoint for the private Debian runtime."""
+"""Launch the installed application with the user's selected Python environment."""
 
 import fcntl
 import os
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -33,13 +34,66 @@ def acquire_lease():
     os.environ[inherit] = str(fd)
 
 
-try:
-    acquire_lease()
-except OSError:
-    raise SystemExit("KuroCapture is unavailable during package removal or upgrade.") from None
+def missing_runtime(desktop):
+    hint = "KuroCapture runtime is missing or incomplete. Run kurocapture setup-runtime in a terminal."
+    locale = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG", "")
+    if locale.lower().startswith("zh"):
+        hint = "KuroCapture 运行环境未初始化或不完整。请在终端运行 kurocapture setup-runtime。"
+    print(hint, file=sys.stderr)
+    if desktop:
+        try:
+            subprocess.run(["/usr/bin/notify-send", "--app-name=KuroCapture", "--urgency=critical",
+                            "KuroCapture", hint], timeout=3, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return 1
 
-sys.path.insert(0, str(runtime / "python"))
 
-from kurocapture.cli import main
+def launch(argv):
+    try:
+        acquire_lease()
+    except OSError:
+        print("KuroCapture is unavailable during package removal or upgrade.", file=sys.stderr)
+        return 1
 
-raise SystemExit(main())
+    sys.path[:0] = [str(runtime / "python"), str(runtime)]
+    from kurocapture.cli import main
+    from runtime_setup import LOCK_NAME, runtime_python, setup_runtime
+
+    lockfile = runtime / LOCK_NAME
+    if argv[:1] == ["setup-runtime"]:
+        try:
+            return setup_runtime(lockfile, argv[1:])
+        except KeyboardInterrupt:
+            print("KuroCapture runtime setup interrupted.", file=sys.stderr)
+            return 130
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"KuroCapture runtime setup failed: {error}", file=sys.stderr)
+            return 1
+
+    original = argv
+    desktop = argv[:1] == ["--desktop"]
+    if desktop:
+        argv = argv[1:]
+    if argv in (["status"], ["quit"], ["cancel-delay"]) or {"-h", "--help", "--version"}.intersection(argv):
+        return main(argv)
+    try:
+        python = runtime_python(lockfile)
+        if python is None:
+            return missing_runtime(desktop)
+        if sys.prefix == sys.base_prefix and sys.executable != str(python):
+            os.execve(python, [str(python), "-I", str(runtime / "bootstrap.py"), *original], os.environ)
+        if not Path(sys.prefix).samefile(python.parent.parent):
+            return missing_runtime(desktop)
+    except (OSError, ValueError) as error:
+        print(f"KuroCapture runtime: {error}", file=sys.stderr)
+        return missing_runtime(desktop)
+    try:
+        return main(argv)
+    except ImportError as error:
+        print(f"KuroCapture runtime: {error}", file=sys.stderr)
+        return missing_runtime(desktop)
+
+
+if __name__ == "__main__":
+    raise SystemExit(launch(sys.argv[1:]))

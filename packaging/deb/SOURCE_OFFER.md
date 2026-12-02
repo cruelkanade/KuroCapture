@@ -1,8 +1,8 @@
-# KuroCapture beta source inventory
+# Source inventory for the earlier bundled DEB
 
-The application is distributed under MIT and retains the original Kapture
-notice. The DEB includes separate third-party notices and license texts. The
-corresponding-source materials are maintained alongside the binary.
+The lightweight DEB distributes the MIT-licensed application and its lockfile.
+Python dependencies are installed separately by the user. This inventory
+records the earlier bundled build and the upstream origins of its binaries.
 
 | Component | Binary provenance and source |
 |---|---|

@@ -15,9 +15,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "command",
         nargs="?",
-        choices=(*IPC_COMMANDS, "register-desktop", "migrate-integration"),
+        choices=(*IPC_COMMANDS, "register-desktop", "migrate-integration", "setup-runtime"),
         default="background",
-        help="start in the background (default), show, query, quit, capture, or pin clipboard",
+        help="start or control KuroCapture, or install the DEB dependencies with setup-runtime",
     )
     args = parser.parse_args(argv)
     if args.seconds is not None and (args.command != "delay" or not 1 <= args.seconds <= 120):
@@ -29,6 +29,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command == "setup-runtime":
+        print("setup-runtime is provided by the DEB. Use the project virtual environment for development.",
+              file=sys.stderr)
+        return 1
     from .launcher import dispatch
 
     try:

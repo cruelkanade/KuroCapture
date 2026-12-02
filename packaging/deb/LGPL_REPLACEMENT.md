@@ -1,5 +1,8 @@
 # Replacing and debugging shared libraries
 
+These instructions apply to the earlier DEB that bundled its Python runtime.
+The lightweight DEB uses a user-owned virtual environment for those libraries.
+
 The DEB uses dynamic libraries in `usr/lib/kurocapture/python`. Recipients may
 modify LGPL-covered libraries and reverse engineer the combined work to debug
 those modifications. The package uses ordinary ELF shared libraries. It has no

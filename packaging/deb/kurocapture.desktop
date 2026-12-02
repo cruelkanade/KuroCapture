@@ -3,7 +3,8 @@ Type=Application
 Name=KuroCapture
 Comment=Screen capture and annotation
 Comment[zh_CN]=截图与标注
-Exec=kurocapture show
+TryExec=kurocapture
+Exec=kurocapture --desktop show
 Icon=kurocapture
 Terminal=false
 StartupWMClass=kurocapture
@@ -13,9 +14,9 @@ Actions=Capture;PinClipboard;
 [Desktop Action Capture]
 Name=Capture region
 Name[zh_CN]=区域截图
-Exec=kurocapture capture
+Exec=kurocapture --desktop capture
 
 [Desktop Action PinClipboard]
 Name=Pin clipboard image
 Name[zh_CN]=剪贴板贴图
-Exec=kurocapture pin-clipboard
+Exec=kurocapture --desktop pin-clipboard

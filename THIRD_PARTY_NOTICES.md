@@ -6,7 +6,7 @@ KuroCapture 是基于 ycwei5 的 Kapture 开发的独立项目。应用代码和
 
 | 依赖 | 主要许可和声明 |
 |---|---|
-| PySide6 Essentials、Shiboken6、Qt 6 | Qt Company、Qt Project 和贡献者。当前使用社区版，所用模块以 LGPLv3 路线审查。PySide6／Shiboken6 wheel 另列 GPLv2、GPLv3 选项。逐项核对随分发的 Qt 库、平台插件、系统翻译和其中的第三方代码。 [Qt 许可](https://doc.qt.io/qt-6/licensing.html) · [Qt for Python 声明](https://doc.qt.io/qtforpython-6/licenses.html) |
+| PySide6 Essentials、Shiboken6、Qt 6 | Qt Company、Qt Project 和贡献者。用户安装社区版 wheel，具体 Qt 模块和随附资源按上游声明区分 LGPL、GPL 及其他许可。 [Qt 许可](https://doc.qt.io/qt-6/licensing.html) · [Qt for Python 声明](https://doc.qt.io/qtforpython-6/licenses.html) |
 | MSS | MIT。保留 wheel 的 `LICENSE.txt`。 [MSS](https://github.com/BoboTiG/python-mss) |
 | NumPy | NumPy Developers，BSD-3-Clause。manylinux wheel 另含 OpenBLAS／LAPACK、GCC 运行时及 libquadmath，按该 wheel 的 `LICENSE.txt` 保留各声明。 [NumPy 许可](https://github.com/numpy/numpy/blob/v2.2.6/LICENSE.txt) |
 | OpenCV Python Headless | 包装代码为 MIT，OpenCV 本体为 Apache-2.0。实装 wheel 的 `LICENSE.txt` 和 `LICENSE-3RD-PARTY.txt` 涵盖 FFmpeg、图像编解码器、加密库、OpenBLAS 等。 [包装项目及声明](https://github.com/opencv/opencv-python/tree/88) · [OpenCV 许可](https://github.com/opencv/opencv/blob/4.12.0/LICENSE) |
@@ -30,8 +30,6 @@ KuroCapture 是基于 ycwei5 的 Kapture 开发的独立项目。应用代码和
 
 ## 二进制分发
 
-v0.1.6-beta.1 的首次公开预发布仅提供项目源码。以下记录适用于本地验收 DEB 和后续二进制发布。
+轻量 DEB 仅分发 KuroCapture 应用及依赖锁定信息。系统组件由 APT 提供。用户运行 `kurocapture setup-runtime` 时，从上游获得 PySide6 Essentials 6.8.3、Shiboken6 6.8.3、MSS 10.2.0、NumPy 2.2.6 和 OpenCV Headless 4.12.0.88，并在用户虚拟环境中保留 wheel 自带声明。OpenCV wheel 内嵌 FFmpeg 5.1.6 和 OpenSSL 1.1.1w，分别适用 LGPL 路线和 OpenSSL／SSLeay 双许可证。 [安装说明](docs/installation.md) · [依赖锁](packaging/deb/runtime-amd64.lock)
 
-DEB 将 PySide6 Essentials 6.8.3、Shiboken6 6.8.3、MSS 10.2.0、NumPy 2.2.6 和 OpenCV Headless 4.12.0.88 的固定 Linux amd64 wheel 安装到独立目录。Qt for Python 和 Qt 使用社区版。包从 wheel 中移除了应用未使用的 Qt 开发工具和 GPL-3.0-only 的 Qt Quick Timeline。OpenCV wheel 的内嵌 FFmpeg 5.1.6 采用 LGPL 路线，所链接的 OpenSSL 1.1.1w 沿用 OpenSSL 和 SSLeay 双许可证。Ubuntu 自带 FFmpeg、Tesseract、密钥环和 Python 由系统提供。 [构建来源](packaging/deb/SOURCE_OFFER.md)
-
-包内附 GNU 和 Apache 许可正文、Qt for Python 原文、各 wheel 自带声明、应用源码及运行时文件哈希和实际 ELF 清单。应提供相符的 LGPL 源码、补丁和构建安装材料，并允许替换兼容库与调试修改。已校验基础上游源档，完整轮子构建配置和内嵌第三方组件仍需逐项对应。该项及固定版本安全问题在公开二进制发布前须关闭。 [库替换说明](packaging/deb/LGPL_REPLACEMENT.md) · [Qt 许可指引](https://doc.qt.io/qt-6/lgpl.html) · [FFmpeg 分发指引](https://ffmpeg.org/legal.html)
+过去随包分发的构建记录供追溯。若未来重新提供这些第三方二进制，需重新完成对应源码、补丁、构建材料和库替换说明的核查。改用上游安装渠道后，依赖安全问题仍需处理。 [历史源码索引](packaging/deb/SOURCE_OFFER.md) · [安全审查](docs/v0.1.6d-release-prep.md)

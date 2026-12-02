@@ -89,8 +89,8 @@ def check_rendered_icon(icon, pixmaps, label, image_format):
     print(f"{label}: matched the V0.1.5 SVG at {', '.join(sizes)}")
 
 
-def main(root, brand):
-    sys.path.insert(0, str(root / "lib/kurocapture/python"))
+def main(root, brand, site_packages):
+    sys.path.insert(0, str(site_packages))
     from PySide6.QtGui import QIcon, QImage
     from PySide6.QtWidgets import QApplication
 

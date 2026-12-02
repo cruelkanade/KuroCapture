@@ -7,27 +7,29 @@ if [[ $# -lt 1 || $# -gt 2 || ${KUROCAPTURE_TEST_X11:-0} != 1 || ${XDG_RUNTIME_D
     exit 2
 fi
 
-archive=$(realpath -- "$1")
+archive=$(realpath -e -- "$1")
 package_version=$(dpkg-deb -f "$archive" Version)
 baseline=''
 if [[ $# == 2 ]]; then
     test "${KUROCAPTURE_TEST_GNOME:-0}" = 1
-    baseline=$(realpath -- "$2")
+    baseline=$(realpath -e -- "$2")
 fi
 work=$(mktemp -d)
+wheelhouse=$(realpath -- "${KUROCAPTURE_TEST_WHEELHOUSE:-build/deb-wheels}")
 install_root="$work/root"
 bin="$install_root/usr/bin/kurocapture"
 application="$install_root/usr/share/applications/kurocapture.desktop"
-dpkg=("/usr/bin/dpkg" "--root=$install_root" --force-not-root --force-script-chrootless --force-depends)
-trap 'if [[ -x "$bin" ]]; then "$bin" quit >/dev/null 2>&1 || true; fi; rm -rf -- "$work"' EXIT
+dpkg=("/usr/bin/dpkg" "--root=$install_root" "--log=$work/transactions.log"
+      --force-not-root --force-script-chrootless --force-depends)
+monitor_pid=''
+trap 'if [[ -n "$monitor_pid" ]]; then kill "$monitor_pid" 2>/dev/null || true; fi
+      if [[ -x "$bin" ]]; then "$bin" quit >/dev/null 2>&1 || true; fi
+      rm -rf -- "$work"' EXIT
 
-mkdir -p "$install_root/var/lib/dpkg" "$work/no-programs"
+mkdir -p "$install_root/var/lib/dpkg" "$work/no-programs" "$work/empty-wheelhouse"
 touch "$install_root/var/lib/dpkg/status"
 if [[ -z $baseline ]]; then
-    baseline="$work/baseline.deb"
-    dpkg-deb --raw-extract "$archive" "$work/previous"
-    sed -i 's/^Version: .*/Version: 0.1.6~beta0/' "$work/previous/DEBIAN/control"
-    dpkg-deb --root-owner-group -Znone --build "$work/previous" "$baseline" >/dev/null
+    baseline="$archive"
 fi
 
 "${dpkg[@]}" --install "$baseline" > "$work/dpkg.log" 2>&1 || { cat "$work/dpkg.log"; exit 1; }
@@ -53,16 +55,6 @@ wait_stopped() {
     done
     return 1
 }
-
-env -u PYTHONPATH PATH="$work/no-programs" "$bin" background
-"$bin" status
-"$bin" quit
-wait_stopped
-
-if [[ ${KUROCAPTURE_TEST_GNOME:-0} == 1 ]]; then
-    printf '%s\n' '{"schema":1,"enabled":true,"bindings":{"capture":"F10"},"suspended":[]}' \
-        > "$XDG_STATE_HOME/kurocapture/shortcuts.json"
-fi
 
 custom_bindings() {
     gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings
@@ -96,6 +88,51 @@ capture_binding_registered() {
     grep -q '/kurocapture-capture/' <<< "$(custom_bindings)"
 }
 
+runtime_root="$XDG_DATA_HOME/kurocapture/runtime"
+
+prepare_runtime() {
+    if [[ ! -f "$install_root/usr/lib/kurocapture/runtime_setup.py" ]]; then
+        return 0
+    fi
+    "$bin" --version
+    "$bin" setup-runtime --help
+    if [[ ! -d $runtime_root ]]; then
+        if "$bin" show > "$work/missing.log" 2>&1; then
+            echo 'Unexpected GUI startup before initializing the runtime.' >&2
+            exit 1
+        fi
+        grep -Fq 'kurocapture setup-runtime' "$work/missing.log"
+        if [[ ${KUROCAPTURE_TEST_GNOME:-0} == 1 ]]; then
+            dbus-monitor --session "type='method_call',interface='org.freedesktop.Notifications',member='Notify'" \
+                > "$work/notifications.log" 2>&1 &
+            monitor_pid=$!
+            wait_until 'the notification monitor' grep -q 'NameAcquired' "$work/notifications.log"
+            gio launch "$application"
+            wait_until 'the initialization notification' grep -Fq 'kurocapture setup-runtime' "$work/notifications.log"
+            kill "$monitor_pid"
+            monitor_pid=''
+            test ! -d "$runtime_root"
+        fi
+        if "$bin" setup-runtime --wheelhouse "$work/empty-wheelhouse" > "$work/failed-install.log" 2>&1; then
+            echo 'Runtime setup succeeded with an empty wheelhouse.' >&2
+            exit 1
+        fi
+        if compgen -G "$runtime_root/env-*" >/dev/null; then
+            echo 'A failed install left a partially usable runtime.' >&2
+            exit 1
+        fi
+    fi
+    "$bin" setup-runtime --wheelhouse "$wheelhouse"
+    local marker="$runtime_root/python3.10-$(sha256sum "$install_root/usr/lib/kurocapture/runtime-amd64.lock" | cut -d' ' -f1)"
+    local selection
+    selection=$(< "$marker")
+    runtime_env="$runtime_root/$selection"
+    test -x "$runtime_env/bin/python"
+    "$bin" setup-runtime --wheelhouse "$wheelhouse"
+    test "$(< "$marker")" = "$selection"
+    du -sm "$runtime_env"
+}
+
 set_autostart() {
     /usr/bin/python3.10 -I -B -c '
 import os
@@ -105,6 +142,17 @@ from kurocapture.desktop_entry import set_autostart
 set_autostart(os.environ, sys.argv[2] == "on")
 ' "$install_root/usr/lib/kurocapture/python" "$1"
 }
+
+prepare_runtime
+env -u PYTHONPATH PATH="$work/no-programs" "$bin" background
+"$bin" status
+"$bin" quit
+wait_stopped
+
+if [[ ${KUROCAPTURE_TEST_GNOME:-0} == 1 ]]; then
+    printf '%s\n' '{"schema":1,"enabled":true,"bindings":{"capture":"F10"},"suspended":[]}' \
+        > "$XDG_STATE_HOME/kurocapture/shortcuts.json"
+fi
 
 gio launch "$application"
 wait_until 'the settings window' settings_visible
@@ -148,6 +196,7 @@ if (( icon_check )); then
     cp "$work/settings.json" "$profile/settings.json"
 fi
 "${dpkg[@]}" --install "$archive" >> "$work/dpkg.log" 2>&1 || { tail -30 "$work/dpkg.log"; exit 1; }
+prepare_runtime
 if (( icon_check )); then
     if [[ $legacy_icon != kurocapture ]]; then
         test ! -e "$theme_dir/scalable/apps/$legacy_icon.svg"
@@ -164,7 +213,8 @@ if (( icon_check )); then
     for original in "$brand"/kurocapture*; do
         cmp "$original" "$icons/${original##*/}"
     done
-    /usr/bin/python3.10 -B -I "$scripts/branding_probe.py" "$install_root/usr" "$brand"
+    /usr/bin/python3.10 -B -I "$scripts/branding_probe.py" "$install_root/usr" "$brand" \
+        "$runtime_env/lib/python3.10/site-packages"
     "$bin" quit
     wait_stopped
     cmp "$work/settings.json" "$profile/settings.json"
@@ -178,7 +228,9 @@ test ! -e "$install_root/usr/lib/kurocapture"
 test ! -e "$application"
 test ! -e "$theme_dir/scalable/apps/kurocapture.svg"
 test ! -e "$theme_dir/128x128/apps/kurocapture.png"
+test -x "$runtime_env/bin/python"
 grep -qx 'user data' "$profile/package-smoke.txt"
 "${dpkg[@]}" --install "$archive" >> "$work/dpkg.log" 2>&1 || { tail -30 "$work/dpkg.log"; exit 1; }
 "$bin" --version
+prepare_runtime
 echo 'Disposable dpkg root: install, desktop launcher, restart, running-process guard, upgrade, repeat install, remove, reinstall and retained XDG data passed.'

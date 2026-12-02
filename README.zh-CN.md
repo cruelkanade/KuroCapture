@@ -4,13 +4,7 @@
   # KuroCapture
 
   面向 Ubuntu GNOME/X11 的原生截图、标注和手动长截图工具。
-
-  **v0.1.6-beta.1 · 仅源码预发布**
-
-  [English](README.md) · [开发环境](docs/development.md) · [版本记录](CHANGELOG.md)
 </div>
-
-![KuroCapture 在合成桌面上的区域截图和标注](docs/images/v0.1.6d-capture.png)
 
 ## 功能
 
@@ -24,17 +18,24 @@
 
 以上界面由实际 Qt Widgets 和合成测试内容生成。
 
-## 源码发布与依赖安全
+## 安装和使用
 
-首个预发布通过 GitHub 提供项目源码。公开 DEB 将在完成内嵌依赖安全审查、完整对应源码核对和干净 Ubuntu 22.04 系统安装验收后另行发布。
+需要 Ubuntu 22.04 LTS amd64、GNOME 和 **X11**。APT 安装 Python 3.10、虚拟环境支持和系统库。由有安装权限的终端安装 DEB。
 
-固定的 Qt 6.8.3 仍受 QtSvg、ICC 色彩配置处理等安全公告影响。固定的 OpenCV wheel 内嵌 FFmpeg 5.1.6，相关安全修复的回补情况尚未核实。该 wheel 同时内嵌已结束常规支持的 OpenSSL 1.1.1w。使用相同依赖版本从源码运行时也需考虑这些问题。 [安全与验收报告](docs/v0.1.6d-release-prep.md)
+```bash
+sha256sum -c 'kurocapture_0.1.6~beta1+runtime1_amd64.deb.sha256'
+apt install './kurocapture_0.1.6~beta1+runtime1_amd64.deb'
+```
 
-开发和验收目标为 Ubuntu 22.04 LTS amd64、GNOME 和 **X11** 会话。开发实例支持 `kurocapture capture`、`kurocapture show`、`kurocapture restart` 和 `kurocapture quit`。本地 OCR 和 GIF 分别使用可选的 Tesseract 语言包和系统 FFmpeg。 [开发环境](docs/development.md) · [OCR 配置](docs/ocr-providers.md)
+用普通桌面用户运行 `kurocapture setup-runtime`，将锁定的 Python 依赖安装到个人虚拟环境。完成后从应用菜单启动，或运行 `kurocapture show`。更新前退出程序，安装新版 DEB，再运行初始化命令。卸载前退出程序，再由有安装权限的终端运行 `apt remove kurocapture`。卸载会保留用户运行环境和设置。Tesseract 语言包和系统 FFmpeg 分别用于可选的本地 OCR 和 GIF。 [安装详情](docs/installation.md) · [开发环境](docs/development.md)
+
+## 依赖安全
+
+固定的 Qt 6.8.3 仍受 QtSvg、ICC 色彩配置处理等安全公告影响。固定的 OpenCV wheel 内嵌 FFmpeg 5.1.6，相关安全修复的回补情况尚未核实。其内嵌的 OpenSSL 1.1.1w 已结束常规支持。`setup-runtime` 安装的相同版本仍有这些风险。 [安全审查](docs/v0.1.6d-release-prep.md)
 
 ## 支持范围与隐私
 
-Wayland、KDE、其他发行版和架构未纳入首发验收。混合 DPR 跨屏选区有限制。长截图与 GIF 使用单屏选区。干净 Jammy 虚拟机安装仍待验证。模型 OCR 和真实远程接口的验证范围有限。使用远程 OCR 前须明确确认目标，发送内容为最终合成图。 [隐私与安全](docs/privacy.md) · [功能矩阵](docs/feature-matrix.md)
+验证范围为 Ubuntu GNOME/X11 amd64。混合 DPR 跨屏选区有限制。长截图与 GIF 使用单屏选区。干净 Jammy 虚拟机安装仍待验证。模型 OCR 和真实远程接口的验证范围有限。使用远程 OCR 前须明确确认目标，发送内容为最终合成图。 [隐私与安全](docs/privacy.md) · [功能矩阵](docs/feature-matrix.md)
 
 ## 许可证
 
