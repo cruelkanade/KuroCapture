@@ -31,7 +31,7 @@
 1. 下载 DEB 安装包，在下载目录执行：
 
    ```bash
-   sudo apt install './kurocapture_0.1.6.beta1+runtime1_amd64.deb'
+   sudo apt install './kurocapture_0.1.7_amd64.deb'
    ```
 
 2. 初始化运行环境（需要联网，无需 sudo）：

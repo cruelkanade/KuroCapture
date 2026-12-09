@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.7
+
+- Improve manual scrolling capture on pages with local motion. Try strict matching first, then use relaxed matching when no strict candidate qualifies.
+- Reject ambiguous displacements and verify relaxed matches against the original pixels and committed rows. Preserve rollback recovery when continuity cannot be established.
+- Provide a lightweight Ubuntu 22.04 GNOME/X11 amd64 DEB. APT installs system dependencies, and `kurocapture setup-runtime` installs the unchanged Python dependency pins in a user-managed virtual environment.
+
 ## v0.1.6-beta.1
 
 - Use the stable `kurocapture` CLI and desktop identifiers. Import existing development settings while preserving OCR credential associations.
@@ -9,4 +15,4 @@
 - Build an amd64 DEB for Ubuntu 22.04 GNOME/X11 with an isolated, pinned runtime, notices, file inventories and replacement instructions.
 - Retain the release safety fixes for clipboard decoding, OCR subprocesses, GIF cache leases and Qt test setup.
 
-OCR accuracy and matching during rapid manual scrolling are scheduled for V0.1.7. [Earlier milestones](docs/roadmap.md) · [Release audit](docs/v0.1.6b-review.md)
+[Earlier milestones](docs/roadmap.md) · [Release audit](docs/v0.1.6b-review.md)
