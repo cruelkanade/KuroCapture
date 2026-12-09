@@ -22,10 +22,23 @@ class ScrollState(Enum):
 
 
 @dataclass(frozen=True)
+class _MatchThresholds:
+    template: float
+    rough: float
+    pixels: float
+    rows: float
+
+
+_STRICT = _MatchThresholds(.965, .95, .974, .96)
+_RELAXED = _MatchThresholds(.92, .90, .94, .92)
+
+
+@dataclass(frozen=True)
 class Match:
     shift: int | None
     confidence: float
     reason: str = ""
+    thresholds: _MatchThresholds = _STRICT
 
 
 @dataclass(frozen=True)
@@ -57,6 +70,55 @@ def _agreement(previous, current):
     return float(np.mean(matches)), float(np.mean(np.mean(matches, axis=1) >= .88))
 
 
+def _has_confirmed_templates(previous, current, template_scores, template_height, shift) -> bool:
+    # Similar page sections can pass loose overlap checks. Confirm two textured template votes
+    # against the original pixels so a shared background cannot establish continuity by itself.
+    confirmed = 0
+    for y, scores in template_scores:
+        start = y - shift
+        if not 0 <= start < len(scores) or scores[start] < _RELAXED.template:
+            continue
+        pixels, rows = _agreement(previous[y:y+template_height], current[start:start+template_height])
+        if pixels >= _STRICT.pixels and rows >= _STRICT.rows:
+            confirmed += 1
+            if confirmed == 2:
+                return True
+    return False
+
+
+def _match_at_level(previous, current, template_scores, template_height, sample, max_shift,
+                    thresholds) -> tuple[Match | None, float]:
+    """Return a terminal Match for a unique or ambiguous result, or None for no match."""
+    votes = np.zeros(2 * max_shift + 1, dtype=np.int16)
+    for y, scores in template_scores:
+        offsets = max_shift + y - np.flatnonzero(scores >= thresholds.template)
+        offsets = offsets[(offsets >= 0) & (offsets < len(votes))]
+        votes[offsets] += 1
+    candidates = np.flatnonzero(votes >= 2)
+    if len(candidates) > 48:
+        return Match(None, 0, tr("重复纹理，位移不唯一"), thresholds), 0.
+    verified = []
+    best = 0.
+    for offset in candidates - max_shift:
+        a, b = _overlap(previous, current, int(offset))
+        if sample > 1:
+            rough, _ = _agreement(a[:, ::sample], b[:, ::sample])
+            if rough < thresholds.rough:
+                continue
+        ratio, rows = _agreement(a, b)
+        best = max(best, ratio)
+        if ratio >= thresholds.pixels and rows >= thresholds.rows:
+            verified.append((int(offset), ratio))
+    if len(verified) > 1:
+        return Match(None, best, tr("重复纹理或平滑区域，位移不唯一"), thresholds), best
+    if verified:
+        shift, ratio = verified[0]
+        if thresholds is _STRICT or _has_confirmed_templates(
+                previous, current, template_scores, template_height, shift):
+            return Match(shift, ratio, thresholds=thresholds), best
+    return None, best
+
+
 def estimate_shift(previous, current, *, check_identical=False):
     """Return one verified integer offset, or a rejection with its reason."""
     if (not isinstance(previous, np.ndarray) or not isinstance(current, np.ndarray)
@@ -75,39 +137,25 @@ def estimate_shift(previous, current, *, check_identical=False):
     template_h = max(8, min(48, height // 12))
     overlap = max(32, height // 5)
     max_shift = height-overlap
-    votes = np.zeros(2 * max_shift + 1, dtype=np.int16)
+    template_scores = []
     for y in np.linspace(0, height-template_h, 17, dtype=int):
         template = old_gray[y:y+template_h]
         vertical = np.abs(np.diff(template.astype(np.int16), axis=0))
         if np.count_nonzero(vertical >= 9) < .025 * vertical.size:
             continue
         scores = cv2.matchTemplate(new_gray, template, cv2.TM_CCOEFF_NORMED).ravel()
-        offsets = max_shift + y - np.flatnonzero(scores >= .965)
-        offsets = offsets[(offsets >= 0) & (offsets < len(votes))]
-        votes[offsets] += 1
-    candidates = np.flatnonzero(votes >= 2)
-    if len(candidates) > 48:
-        return Match(None, 0, tr("重复纹理，位移不唯一"))
-    verified = []
-    best = 0.
-    for offset in candidates - max_shift:
-        a, b = _overlap(previous, current, int(offset))
-        if sample > 1:
-            rough, _ = _agreement(a[:, ::sample], b[:, ::sample])
-            if rough < .95:
-                continue
-        ratio, rows = _agreement(a, b)
-        best = max(best, ratio)
-        if ratio >= .974 and rows >= .96:
-            verified.append((int(offset), ratio))
-    if len(verified) > 1:
-        return Match(None, best, tr("重复纹理或平滑区域，位移不唯一"))
-    if not verified:
-        # A small animated area is allowed when the remaining page stays fixed.
-        if not check_identical and _agreement(previous, current)[0] >= .99:
-            return Match(0, .99)
-        return Match(None, best, tr("纹理不足、内容变动或重叠不足"))
-    return Match(*verified[0])
+        template_scores.append((y, scores))
+
+    match, _ = _match_at_level(previous, current, template_scores, template_h, sample, max_shift, _STRICT)
+    if match is not None:
+        return match
+    # Keep the stationary-frame check ahead of the relaxed displacement search.
+    if not check_identical and _agreement(previous, current)[0] >= .99:
+        return Match(0, .99)
+    match, best = _match_at_level(previous, current, template_scores, template_h, sample, max_shift, _RELAXED)
+    if match is not None:
+        return match
+    return Match(None, best, tr("纹理不足、内容变动或重叠不足"), _RELAXED)
 
 
 def _owned(image):
@@ -159,7 +207,7 @@ class VerticalStitcher:
         return (height <= self.limits.max_height and height*width <= self.limits.max_pixels
                 and working <= self.limits.max_bytes)
 
-    def _matches_history(self, current, top, end):
+    def _matches_history(self, current, top, end, thresholds):
         if end <= top:
             return False
         index = bisect_right(self._ends, top)
@@ -176,7 +224,7 @@ class VerticalStitcher:
                     break
                 start = stop
         ratio, rows = _agreement(history, current[:end-top])
-        return ratio >= .974 and rows >= .96
+        return ratio >= thresholds.pixels and rows >= thresholds.rows
 
     def feed(self, frame):
         if not isinstance(frame, np.ndarray) or frame.shape != self.shape or frame.dtype != np.uint8:
@@ -192,17 +240,18 @@ class VerticalStitcher:
         if shift is None:
             self.gap = True
             return StitchUpdate(ScrollState.GAP, self.height, match)
-        if shift == 0:
-            status = ScrollState.RECOVERED if self.gap else ScrollState.WAITING
-            self.gap = False
-            return StitchUpdate(status, self.height, match)
         top = self._ref_y + shift
         end = top + len(body)
-        if top < 0 or not self._matches_history(body, top, min(end, self._body_end)):
+        # A relaxed zero shift must also agree with committed rows before clearing a gap.
+        if (shift != 0 or match.thresholds is _RELAXED) and (
+                top < 0 or not self._matches_history(body, top, min(end, self._body_end), match.thresholds)):
             self.gap = True
             return StitchUpdate(ScrollState.GAP, self.height,
-                                Match(None, match.confidence, tr("与已确认长图不一致，请回滚")))
+                                Match(None, match.confidence, tr("与已确认长图不一致，请回滚"), match.thresholds))
         recovered, self.gap = self.gap, False
+        if shift == 0:
+            status = ScrollState.RECOVERED if recovered else ScrollState.WAITING
+            return StitchUpdate(status, self.height, match)
         if end > self._body_end and not self._fits(end + self.header + self.footer):
             self.limited = True
             return StitchUpdate(ScrollState.LIMIT, self.height, Match(None, 0, tr("已达到长截图预算")))
