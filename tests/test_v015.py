@@ -42,7 +42,7 @@ def storage(tmp_path):
 
 
 def test_brand_assets_and_settings_title(qt_app, tmp_path):
-    assert (APP_NAME, APP_VERSION) == ("KuroCapture", "0.1.7")
+    assert (APP_NAME, APP_VERSION) == ("KuroCapture", "0.1.8")
     for path in (ICON_PATH, TRAY_ICON_PATH):
         for size in (16, 24, 32):
             img = QImage(str(path.with_name(f"{path.stem}-{size}.png")))

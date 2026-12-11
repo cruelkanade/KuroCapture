@@ -25,12 +25,36 @@ def _color(obj: Annotation, opaque=False) -> QColor:
     return color
 
 
+def _arrow_path(tail: QPointF, tip: QPointF, width: float) -> QPainterPath:
+    path = QPainterPath()
+    delta = tip - tail
+    length = hypot(delta.x(), delta.y())
+    if not length:
+        return path
+    direction = delta / length
+    normal = QPointF(-direction.y(), direction.x())
+    head_length = min(max(7, width * 3.4), length * .58)
+    head_half = min(max(3, width * 1.25), head_length * .70)
+    shaft_half = min(width * .53, head_half * .63)
+    tail_half = shaft_half * .30
+    neck = tip - direction * head_length
+    path.moveTo(tail + normal * tail_half)
+    for point in (neck + normal * shaft_half, neck + normal * head_half, tip,
+                  neck - normal * head_half, neck - normal * shaft_half, tail - normal * tail_half):
+        path.lineTo(point)
+    path.closeSubpath()
+    return path
+
+
 def paint_vector(painter: QPainter, item: Annotation):
     kind, style = item.kind, item.style
     a, b = QPointF(*item.points[0]), QPointF(*item.points[-1])
     rect = shape_rect(item)
     color = _color(item)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, kind != "solid")
+    if kind == "arrow":
+        painter.fillPath(_arrow_path(a, b, style.width), color)
+        return
     painter.setPen(QPen(color, style.width, Qt.PenStyle.SolidLine,
                         Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
     painter.setBrush(color if style.fill else Qt.BrushStyle.NoBrush)
@@ -38,18 +62,8 @@ def paint_vector(painter: QPainter, item: Annotation):
         painter.drawRect(rect)
     elif kind == "ellipse":
         painter.drawEllipse(rect)
-    elif kind in ("line", "arrow"):
+    elif kind == "line":
         painter.drawLine(a, b)
-        if kind == "arrow":
-            delta = b - a
-            length = hypot(delta.x(), delta.y())
-            if length:
-                span = min(length, max(10, style.width * 4))
-                straight = delta * (span / length)
-                side = QPointF(-straight.y() / 2, straight.x() / 2)
-                painter.setBrush(color)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawPolygon(QPolygonF([b, b - straight + side, b - straight - side]))
     elif kind == "pen":
         if len(item.points) == 1:
             painter.drawPoint(a)

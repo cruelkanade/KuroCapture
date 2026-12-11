@@ -3,9 +3,11 @@
 import argparse
 import json
 import resource
+from time import perf_counter
 
 import numpy as np
 
+from dark_scroll_fixture import dark_list
 from kurocapture.capture.stitch import ScrollState, VerticalStitcher
 from selection_probe import _stats
 
@@ -33,11 +35,10 @@ def benchmark(height, runs):
                 erroneous += update.match.shift != shift
                 missing += max(0, shift - (update.height-old_end))
                 repeated += max(0, update.height-old_end-shift)
-        gap = stitcher.feed(source[top+2*viewport:top+3*viewport])
+        for _ in range(3):
+            gap = stitcher.feed(source[top+2*viewport:top+3*viewport])
         back = stitcher.feed(source[top:top+viewport])
         recovery += gap.state is ScrollState.GAP and back.state is ScrollState.RECOVERED
-        from time import perf_counter
-
         start = perf_counter()
         result = stitcher.finish()
         measures["merge"].append((perf_counter()-start)*1000)
@@ -51,9 +52,69 @@ def benchmark(height, runs):
             "timings_ms": {key: _stats(values) for key, values in measures.items()}}
 
 
+def benchmark_dark():
+    categories = ("static", "local_motion", "no_overlap")
+    summary = {category: {"correct": 0, "wrong_offsets": 0, "ms": []} for category in categories}
+    for width, dense in ((760, True), (1120, False), (1920, False)):
+        source = dark_list(width=width, dense=dense)
+        rng = np.random.default_rng(16)
+        for category in categories:
+            trial = summary[category]
+            jump = category == "no_overlap"
+            for _ in range(45):
+                top = int(rng.integers(30, 1700))
+                shift = int(rng.integers(420, 650) if jump else rng.integers(9, 240))
+                current = source[top+shift:top+shift+420].copy()
+                if category == "local_motion":
+                    current[70:119, 72:116] = (66, 112, 171)
+                stitcher = VerticalStitcher(source[top:top+420])
+                start = perf_counter()
+                update = stitcher.feed(current)
+                trial["ms"].append((perf_counter() - start)*1000)
+                trial["correct"] += update.match.shift == (None if jump else shift)
+                trial["wrong_offsets"] += update.match.shift is not None and (jump or update.match.shift != shift)
+    for trial in summary.values():
+        trial["ms"] = _stats(trial["ms"])
+    return {"scenarios": summary, "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
+
+
+def benchmark_hover():
+    scenarios = {"hover_only": (0, 0), "fine_scroll": (1, 4), "scroll": (20, 84), "jump": (420, 570)}
+    summary = {name: {"correct": 0, "wrong_offsets": 0, "ms": []} for name in scenarios}
+    for width in (760, 1120, 1920):
+        pages = [dark_list(width=width, rows=20, hovered=row) for row in range(20)]
+        rng = np.random.default_rng(216)
+        for name, (least, most) in scenarios.items():
+            trial = summary[name]
+            for attempt in range(25):
+                top = int(rng.integers(30, 500))
+                shift = int(rng.integers(least, most+1))
+                initial = pages[top//84+1][top:top+420]
+                current = pages[(top+shift)//84+2+attempt % 2][top+shift:top+shift+420]
+                builder = VerticalStitcher(initial)
+                begin = perf_counter()
+                result = builder.feed(current)
+                trial["ms"].append((perf_counter()-begin)*1000)
+                expected = None if name == "jump" else shift
+                trial["correct"] += result.match.shift == expected
+                trial["wrong_offsets"] += result.match.shift not in (expected, None)
+    for trial in summary.values():
+        trial["ms"] = _stats(trial["ms"])
+    return summary
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--height", type=int, required=True)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--height", type=int)
+    group.add_argument("--dark-list", action="store_true")
+    group.add_argument("--hover-list", action="store_true")
     parser.add_argument("--runs", type=int, default=5)
     args = parser.parse_args()
-    print(json.dumps(benchmark(args.height, args.runs), ensure_ascii=False))
+    if args.hover_list:
+        report = benchmark_hover()
+    elif args.dark_list:
+        report = benchmark_dark()
+    else:
+        report = benchmark(args.height, args.runs)
+    print(json.dumps(report, ensure_ascii=False))

@@ -9,7 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMenu
 
 from kurocapture.annotation.document import Annotation, Style
-from kurocapture.annotation.render import RenderError
+from kurocapture.annotation.render import RenderError, render
 from kurocapture.capture import controller as capture_module
 from kurocapture.capture.grab import CaptureTopology, FrozenFrame
 from kurocapture.geometry import DisplayMapping, LogicalRect, PixelRect
@@ -84,6 +84,34 @@ def test_all_outputs_receive_identical_composed_pixels(qt_app, tmp_path, monkeyp
     finally:
         controller.close()
         set_language("zh_CN", qt_app)
+
+
+@pytest.mark.parametrize("operation", ["copy", "save", "pin"])
+@pytest.mark.parametrize("scale", [75, 200])
+def test_arrow_preview_and_outputs_keep_physical_pixels(qt_app, tmp_path, monkeypatch, operation, scale):
+    controller, view = redacted(qt_app)
+    view.preferences = replace(view.preferences, toolbar_scale=scale)
+    arrow = Annotation("arrow", ((9, 20), (67, 38)), Style(color="#da528b", width=8))
+    view.document.clear()
+    view.set_tool("arrow")
+    view._draft = arrow
+    expected = render(view.base, view.selection.rect, (arrow,))
+    np.testing.assert_array_equal(bgr_from_image(view.composed(preview=True)), bgr_from_image(expected))
+    view._draft = None
+    view.document.add(arrow)
+    path = tmp_path / "arrow.png"
+    monkeypatch.setattr(capture_module, "choose_destination", lambda _: path)
+    try:
+        controller._output(view, operation)
+        if operation == "copy":
+            actual = qt_app.clipboard().image()
+        elif operation == "pin":
+            actual = next(iter(controller.pins.windows)).image()
+        else:
+            actual = QImage(str(path))
+        np.testing.assert_array_equal(bgr_from_image(actual), bgr_from_image(expected))
+    finally:
+        controller.close()
 
 
 @pytest.mark.parametrize("operation", ["copy", "save", "quick", "pin", "ocr", "qr"])

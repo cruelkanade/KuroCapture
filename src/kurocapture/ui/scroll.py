@@ -19,7 +19,8 @@ FLAGS = (Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.
          | Qt.WindowType.X11BypassWindowManagerHint | Qt.WindowType.WindowDoesNotAcceptFocus
          | Qt.WindowType.NoDropShadowWindowHint)
 MESSAGES = {
-    ScrollState.WAITING: "页面静止，等待滚动", ScrollState.APPENDED: "已拼接 · 继续手动滚动",
+    ScrollState.WAITING: "页面静止，等待滚动", ScrollState.CHECKING: "正在确认位置…",
+    ScrollState.APPENDED: "已拼接 · 继续手动滚动",
     ScrollState.REVERSE: "已回滚 · 未重复追加", ScrollState.RECOVERED: "已恢复连续",
     ScrollState.GAP: "暂停追加，请向上回滚", ScrollState.LIMIT: "已达到长图预算",
     ScrollState.PAUSED: "已暂停",
@@ -200,7 +201,7 @@ class ScrollPanel(RegionPanel):
             self._confirm_partial = False
             self.partial.setText(tr("保留不完整结果"))
         self.partial.setEnabled(unsafe)
-        self.finish.setEnabled(not unsafe)
+        self.finish.setEnabled(not unsafe and update.state is not ScrollState.CHECKING)
         self.pause.setEnabled(True)
         if update.pixels is not None and (update.pixels is not getattr(self, "_pixels", None)):
             self._pixels = update.pixels

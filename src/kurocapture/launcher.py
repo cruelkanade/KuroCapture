@@ -7,6 +7,7 @@ from time import monotonic, sleep
 
 from .config import AppPaths
 from .identity import APP_NAME, RESTARTED, application_command
+from .platform.cursor import gnome_cursor_defaults
 from .platform.x11 import QT_PLATFORM, session_key
 from .transport import (InstanceDisconnected, InstanceLock, InstanceRejected, InstanceUnavailable,
                         _clear_stale_socket, instance_paths, send_command)
@@ -44,15 +45,26 @@ def _run(endpoint, paths, env, command, lock):
     except (OSError, ValueError, RecursionError) as error:
         print(f"{APP_NAME} 配置迁移待重试：{error}", file=sys.stderr)
 
+    cursor_defaults = gnome_cursor_defaults(platform, os.environ)
+
     def restart():
         arguments = application_command("--foreground", "background")
+        # A fresh Qt process should re-read GNOME; inherited user overrides stay.
+        environment = {**os.environ, LOCK_FD: str(lock.fd), RESTARTED: "1"}
+        for variable in cursor_defaults:
+            environment.pop(variable, None)
         os.set_inheritable(lock.fd, True)
         try:
-            os.execve(arguments[0], arguments, {**os.environ, LOCK_FD: str(lock.fd), RESTARTED: "1"})
+            os.execve(arguments[0], arguments, environment)
         finally:
             os.set_inheritable(lock.fd, False)
 
-    return _run_application(endpoint, platform, command, restart=restart)
+    os.environ.update(cursor_defaults)
+    try:
+        return _run_application(endpoint, platform, command, restart=restart)
+    finally:
+        for variable in cursor_defaults:
+            os.environ.pop(variable, None)
 
 
 def _restart_existing(endpoint, lock_path):

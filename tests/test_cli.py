@@ -29,7 +29,7 @@ def test_unsupported_commands_are_rejected(args):
 
 
 @pytest.mark.parametrize(("flag", "output"), [
-    ("--version", "KuroCapture 0.1.7"), ("--help", "restore-last"),
+    ("--version", "KuroCapture 0.1.8"), ("--help", "restore-last"),
 ])
 def test_help_and_version_exit_without_running_application(flag, output, capsys):
     with pytest.raises(SystemExit) as exc:

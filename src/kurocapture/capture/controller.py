@@ -1,7 +1,9 @@
 """Coordinate the Qt capture lifecycle and its single frozen frame."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from enum import Enum, auto
+from functools import partial
 from pathlib import Path
 from shutil import copyfileobj
 from time import perf_counter
@@ -52,6 +54,7 @@ class State(Enum):
 
 
 class CaptureController(QObject):
+    cursor_ready = Signal(int, object)
     ready = Signal(int, object)
     scroll_ready = Signal(int, object)
     gif_ready = Signal(int, object)
@@ -73,6 +76,7 @@ class CaptureController(QObject):
         self._windows = None
         self._visibility = None
         self._future = None
+        self.cursor_ready.connect(self._receive_cursor)
         self.ready.connect(self._receive)
         self.scroll_ready.connect(self._receive_scroll)
         self.gif_ready.connect(self._receive_gif)
@@ -156,6 +160,33 @@ class CaptureController(QObject):
         self._session_preferences = self.preferences
         self._screen_snapshot = qt_screen_signature(self.app)
         token = self._generation
+        if self._session_preferences.capture_cursor and not self._long_hint:
+            # Read the cursor before changing visibility or asking for input focus.
+            future = self._executor.submit(self._sample_cursor)
+
+            def relay(done):
+                try:
+                    self.cursor_ready.emit(token, done)
+                except RuntimeError:
+                    pass
+
+            future.add_done_callback(relay)
+        else:
+            self._prepare_freeze(token)
+        return True
+
+    @Slot(int, object)
+    def _receive_cursor(self, token, done):
+        if not self._active(token):
+            return
+        try:
+            cursor = done.result()
+        except (OSError, RuntimeError, ValueError) as error:
+            self._error(error)
+            return
+        self._prepare_freeze(token, cursor)
+
+    def _prepare_freeze(self, token, cursor=None):
         shown = [widget for widget in self.app.topLevelWidgets() if widget.isVisible()]
         visible = [widget for widget in shown if not widget.property("captureVisibleContent")]
         keep = {int(widget.winId()) for widget in shown if widget.property("captureVisibleContent")}
@@ -164,11 +195,11 @@ class CaptureController(QObject):
         self.measured.emit("setup", (perf_counter()-self._started)*1000)
         self._hide_started = perf_counter()
         self._hide_owned(visible)
+        submit = self._submit if cursor is None else partial(self._submit, cursor=cursor)
         if ids:
-            self._wait_unmapped(token, ids, self._started + 0.6)
+            self._wait_unmapped(token, ids, self._started + 0.6, next_step=submit)
         else:
-            self._submit(token)
-        return True
+            submit(token)
 
     def _hide_owned(self, visible):
         for widget in visible:
@@ -263,8 +294,7 @@ class CaptureController(QObject):
     def _active(self, token, state=State.ACQUIRING):
         return not self._closed and token == self._generation and self.state == state
 
-    def _wait_unmapped(self, token, ids, deadline, confirmed=False, *, next_step=None):
-        state = State.LIVE_PREPARE if next_step is not None else State.ACQUIRING
+    def _wait_unmapped(self, token, ids, deadline, confirmed=False, *, next_step, state=State.ACQUIRING):
         if not self._active(token, state):
             return
         try:
@@ -282,18 +312,19 @@ class CaptureController(QObject):
         if viewable and perf_counter() >= deadline:
             self._error(RuntimeError(tr("截图前无法确认应用窗口已隐藏")))
         elif not viewable and confirmed:
-            (next_step or self._submit)(token)
+            next_step(token)
         else:
             # Give the compositor one refresh after the server confirms the unmap.
             hz = self.app.primaryScreen().refreshRate()
             refresh_ms = max(8, round(1000 / (hz or 60)))
             QTimer.singleShot(refresh_ms, self,
-                              lambda: self._wait_unmapped(token, ids, deadline, not viewable, next_step=next_step))
+                              lambda: self._wait_unmapped(token, ids, deadline, not viewable,
+                                                          next_step=next_step, state=state))
 
-    def _submit(self, token):
+    def _submit(self, token, cursor=None):
         self.measured.emit("hide", (perf_counter()-self._hide_started)*1000)
         discovery = self._discovery.submit(self._discover) if self._session_preferences.window_hover else None
-        self._future = self._executor.submit(self._freeze, discovery)
+        self._future = self._executor.submit(self._freeze, discovery, cursor)
 
         def relay(done):
             try:
@@ -303,13 +334,24 @@ class CaptureController(QObject):
 
         self._future.add_done_callback(relay)
 
-    def _freeze(self, discovery):
+    def _sample_cursor(self):
+        try:
+            if self._session is None:
+                self._session = CaptureSession()
+            return self._session.sample_cursor()
+        except (OSError, RuntimeError, ValueError):
+            self._close_source()
+            raise
+
+    def _freeze(self, discovery, cursor):
         begun = perf_counter()
         try:
             if self._session is None:
                 self._session = CaptureSession()
             initialized = perf_counter()
             frame = self._session.grab_desktop()
+            if cursor is not None:
+                frame = replace(frame, cursor=cursor)
             frozen = perf_counter()
         except (OSError, RuntimeError, ValueError):
             self._close_source()
@@ -514,7 +556,7 @@ class CaptureController(QObject):
             self._warn(ValueError(tr("滚动内容区域至少需要 24 × 48 物理像素，请调整选区或固定栏")))
             return
         # A compositor can still return the old overlay after X11 confirms it was unmapped.
-        job = ScrollJob(initial=self.frame.crop(region.rect), cadence=prefs.scroll_interval/1000,
+        job = ScrollJob(initial=self.frame.crop(region.rect, include_cursor=False), cadence=prefs.scroll_interval/1000,
                         header=prefs.scroll_header, footer=prefs.scroll_footer,
                         measured=lambda key, ms: self.measured.emit(f"scroll_{key}", ms))
         try:
@@ -535,7 +577,7 @@ class CaptureController(QObject):
             view.dispose()
         self.overlays.clear()
         self.frame = None
-        self._wait_unmapped(token, ids, perf_counter()+.6, next_step=next_step)
+        self._wait_unmapped(token, ids, perf_counter()+.6, next_step=next_step, state=State.LIVE_PREPARE)
 
     def _show_scroll(self, token, region, job):
         try:
@@ -628,12 +670,16 @@ class CaptureController(QObject):
             self._error(error)
             return
         self.state = State.GIF_RECORDING
+        include_cursor = self._session_preferences.gif_cursor
 
         def capture():
             try:
                 if self._session is None:
                     self._session = CaptureSession()
-                return self._session.grab_region(region.rect, expected=region.topology).pixels
+                frame = self._session.grab_region(region.rect, expected=region.topology)
+                if include_cursor:
+                    return replace(frame, cursor=self._session.sample_cursor()).crop(region.rect, copy=False)
+                return frame.pixels
             except (OSError, RuntimeError):
                 self._close_source()
                 raise

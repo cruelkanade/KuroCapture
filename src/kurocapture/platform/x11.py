@@ -40,6 +40,12 @@ def read_mss_monitors(session: "MSS") -> list[dict]:
     return session._impl.monitors()
 
 
+def read_mss_cursor(session: "MSS"):
+    """Read the XFixes cursor through the pinned MSS XCB backend."""
+    # MSS.grab merges the cursor; the original premultiplied pixels are needed here.
+    return session._impl.cursor()
+
+
 def qt_screen_signature(app):
     primary = app.primaryScreen()
     return (primary.name() if primary else None,

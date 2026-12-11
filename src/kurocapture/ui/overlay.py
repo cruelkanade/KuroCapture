@@ -26,7 +26,8 @@ class CaptureOverlay(QWidget):
     selection_changed = Signal(object)
     painted = Signal()
 
-    def __init__(self, frame, mapping: DisplayMapping, windows: tuple[PixelRect, ...], preferences=None):
+    def __init__(self, frame, mapping: DisplayMapping, windows: tuple[PixelRect, ...], preferences=None,
+                 *, borrow_pixels=False):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.X11BypassWindowManagerHint | Qt.WindowType.Tool)
         self.setWindowTitle(tr("选区"))
@@ -40,7 +41,9 @@ class CaptureOverlay(QWidget):
         self.preferences = preferences or Preferences()
         self.selection = Selection(mapping.physical)
         begun = perf_counter()
-        self.base = image_from_bgr(frame.crop(mapping.physical, copy=False))
+        pixels = frame.crop(mapping.physical, copy=False)
+        self._preview_pixels = pixels if borrow_pixels else None
+        self.base = image_from_bgr(pixels, copy=not borrow_pixels)
         self.conversion_ms = (perf_counter()-begun)*1000
         self._windows = ()
         self.set_windows(windows)

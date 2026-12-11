@@ -4,7 +4,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QStandardPaths
+from PySide6.QtCore import QByteArray, QBuffer, QFile, QIODevice, QStandardPaths
 from PySide6.QtGui import QImage, QImageWriter
 
 from ..i18n import tr
@@ -27,17 +27,21 @@ def suggest_name() -> str:
     return datetime.now().strftime(f"{APP_NAME}_%Y%m%d_%H%M%S_%f")
 
 
+def _encode_to(device, image, format_, quality):
+    writer = QImageWriter(device, format_)
+    if format_ == b"jpeg":
+        writer.setQuality(quality)
+    if image.isNull() or not writer.write(image):
+        raise OSError(tr("图像编码失败：{v0}", v0=writer.errorString()))
+
+
 def encode_image(image: QImage, format_: bytes, *, quality=92) -> bytes:
     data = QByteArray()
     buffer = QBuffer(data)
     if not buffer.open(QIODevice.OpenModeFlag.WriteOnly):
         raise OSError(tr("无法建立图像编码缓冲区"))
     try:
-        writer = QImageWriter(buffer, format_)
-        if format_ == b"jpeg":
-            writer.setQuality(quality)
-        if image.isNull() or not writer.write(image):
-            raise OSError(tr("图像编码失败：{v0}", v0=writer.errorString()))
+        _encode_to(buffer, image, format_, quality)
     finally:
         buffer.close()
     return bytes(data)
@@ -65,6 +69,20 @@ def save_image(image: QImage, path: Path, *, quality=92) -> Path:
     format_ = {".png": b"png", ".jpg": b"jpeg", ".jpeg": b"jpeg"}.get(path.suffix.casefold())
     if format_ is None:
         raise ValueError(tr("仅支持 PNG 和有损 JPEG"))
+    if image.sizeInBytes() > 64 * 1024**2:
+        # Stream large captures into the exclusive file instead of keeping encoded copies in RAM.
+        def write(stream):
+            device = QFile()
+            if not device.open(stream.fileno(), QIODevice.OpenModeFlag.WriteOnly):
+                raise OSError(device.errorString())
+            try:
+                _encode_to(device, image, format_, quality)
+                if not device.flush():
+                    raise OSError(device.errorString())
+            finally:
+                device.close()
+
+        return write_exclusive(path, write, reserve=image.sizeInBytes())
     data = encode_image(image, format_, quality=quality)
     return write_exclusive(path, lambda stream: stream.write(data), reserve=len(data))
 

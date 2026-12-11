@@ -109,15 +109,25 @@ class ScrollJob:
                     continue
             update = builder.feed(fresh)
             del fresh
+            if update.replaced:
+                # Rewind the bounded preview by the number of sampled old rows
+                # removed at the seam. The replacement extends the image, so
+                # ordinary append sampling fills the tail again.
+                stride = max(1, -(-width // 162))
+                kept = self._preview_rows - update.replaced
+                removed = -(-self._preview_rows // stride) - (-(-kept // stride))
+                if removed and self._tail is not None:
+                    self._tail = self._tail[:max(0, len(self._tail)-removed)]
+                self._preview_rows = kept
             self._publish(update.state, width, update.height, update.match.reason, update.added)
-            if mode in ("finish", "partial"):
+            if mode in ("finish", "partial") and not builder.pending:
                 if not (builder.gap or builder.limited):
                     return self._finish(builder, partial=False)
                 with self._changed:
                     if self._mode == mode:
                         self._mode = "run"
             with self._changed:
-                if self._mode == "run":
+                if self._mode == "run" or (builder.pending and self._mode == mode and mode in ("finish", "partial")):
                     self._changed.wait(timeout=self._cadence)
 
     def _finish(self, builder, *, partial):

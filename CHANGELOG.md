@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.8
+
+- Improve manual scrolling capture on dense lists, hovering content and small layout shifts. Retry uncertain frames, verify a seam before replacing confirmed tail rows, and retain rollback when continuity is lost.
+- Raise the scrolling capture limits to 60,000 rows, 64 million pixels and a 512 MiB stitching budget.
+- Draw arrows with a single tapered path and keep the same appearance in previews and outputs.
+- Add independent, opt-in mouse cursor capture for screenshots and GIF recordings. Scrolling capture continues to exclude the cursor.
+- Read GNOME cursor theme and size before Qt starts on X11, while preserving explicit environment settings.
+- Keep the lightweight DEB and the existing runtime dependency pins.
+
 ## v0.1.7
 
 - Improve manual scrolling capture on pages with local motion. Try strict matching first, then use relaxed matching when no strict candidate qualifies.

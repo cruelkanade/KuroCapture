@@ -29,7 +29,7 @@ class EditorOverlay(CaptureOverlay):
 
     def __init__(self, frame, mapping, windows, output_tools=(), preferences=None, *,
                  docked=False, parent=None, tool_styles=None):
-        super().__init__(frame, mapping, windows, preferences)
+        super().__init__(frame, mapping, windows, preferences, borrow_pixels=docked)
         self._frame = frame
         self._forward_to = None
         self._text_canvas = None
@@ -213,6 +213,8 @@ class EditorOverlay(CaptureOverlay):
         if self._cache is None or self._cache[0] != key:
             started = perf_counter()
             if self.docked:
+                # Drop an obsolete long composite before allocating its replacement.
+                self._cache = None
                 base = self.base
             elif self.mapping.physical.contains(region):
                 base = self.base.copy(self.local_rect(region).toRect())
@@ -334,6 +336,7 @@ class EditorOverlay(CaptureOverlay):
         # Release native-size buffers before deferred widget destruction.
         self._cache = None
         self.base = QImage()
+        self._preview_pixels = None
         self._frame = None
         self.preview_owner = self._forward_to = None
         self._draft = None

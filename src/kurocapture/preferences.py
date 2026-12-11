@@ -60,6 +60,7 @@ class Preferences:
     magnifier: bool = True
     window_hover: bool = True
     double_click_copy: bool = True
+    capture_cursor: bool = False
     annotation_color: str = "#ff535d"
     annotation_width: int = 4
     mosaic_mode: str = "rectangle"
@@ -92,6 +93,7 @@ class Preferences:
     backup_screenshots: bool = False
     gif_fps: int = 10
     gif_seconds: int = 25
+    gif_cursor: bool = False
     notifications: str = "errors"
     delay_seconds: int = 5
     scroll_interval: int = 100

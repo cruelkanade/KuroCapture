@@ -195,7 +195,9 @@ class GifJob:
         available_directory(lease.path, reserve=remaining)
         start = monotonic()
         inputs = ["-threads", "1", "-framerate", str(self.prefs.gif_fps), "-i", "frame-%05d.png"]
-        if self._ffmpeg(lease, [*inputs, "-filter_threads", "1", "-vf", "palettegen=stats_mode=diff",
+        # A small moving cursor can introduce colors absent from the diff palette.
+        palette = "palettegen=stats_mode=full" if self.prefs.gif_cursor else "palettegen=stats_mode=diff"
+        if self._ffmpeg(lease, [*inputs, "-filter_threads", "1", "-vf", palette,
                                 "-frames:v", "1", "-y", "palette.png"], file_limit=min(remaining, MIB)) is None:
             return None
         palette_size = (lease.path / "palette.png").stat().st_size

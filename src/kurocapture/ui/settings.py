@@ -442,6 +442,7 @@ class SettingsWindow(QWidget):
         self._spin(f, "delay_seconds", tr("默认延时"), tr(" 秒"))
         self._flag(f, "window_hover", tr("窗口预选与点选"))
         self._flag(f, "double_click_copy", tr("双击选区复制"))
+        self._flag(f, "capture_cursor", tr("截图包含鼠标指针"))
         self._color(f, "annotation_color", tr("默认标注颜色"))
         self._spin(f, "annotation_width", tr("默认标注线宽"), " px")
         self._choice(f, "mosaic_mode", tr("马赛克默认模式"))
@@ -529,7 +530,8 @@ class SettingsWindow(QWidget):
         f = self._page("GIF")
         self._spin(f, "gif_fps", tr("帧率"), " FPS")
         self._spin(f, "gif_seconds", tr("最长录制"), tr(" 秒"))
-        self._note(f, tr("在选区工具栏开始录制。录制暂存于缓存目录，默认无鼠标、无声音。"))
+        self._flag(f, "gif_cursor", tr("GIF 录制包含鼠标指针"))
+        self._note(f, tr("在选区工具栏开始录制。录制暂存于缓存目录，不录制声音。"))
         self.gif_note = self._note(f, tr("FFmpeg 可用") if shutil.which("ffmpeg") else tr("未找到 FFmpeg，GIF 录制不可用。"))
 
     def _directory_field(self, form, kind, label):

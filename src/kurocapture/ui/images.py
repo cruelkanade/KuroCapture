@@ -50,11 +50,14 @@ def clipboard_image(clipboard) -> QImage:
     return QImage()
 
 
-def image_from_bgr(pixels: np.ndarray) -> QImage:
+def image_from_bgr(pixels: np.ndarray, *, copy: bool = True) -> QImage:
+    """Convert native BGR; a borrowed image requires the caller to retain the array."""
+    copy = copy or not pixels.flags.c_contiguous
     pixels = np.ascontiguousarray(pixels)
     h, w = pixels.shape[:2]
-    # Detach the Qt image from the Python buffer and its lifetime.
-    image = QImage(pixels.data, w, h, pixels.strides[0], QImage.Format.Format_BGR888).copy()
+    image = QImage(pixels.data, w, h, pixels.strides[0], QImage.Format.Format_BGR888)
+    if copy:
+        image = image.copy()
     if image.isNull():
         raise RuntimeError(tr("无法建立截图图像"))
     return image
