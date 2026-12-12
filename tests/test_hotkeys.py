@@ -40,8 +40,8 @@ class Settings:
         return path
 
 
-def test_f1_f2_defaults_and_existing_schema(tmp_path):
-    assert DesktopShortcuts.desired(Preferences()) == {"capture": "F1", "restore-last": "F2"}
+def test_f1_f2_f3_defaults_and_existing_schema(tmp_path):
+    assert DesktopShortcuts.desired(Preferences()) == {"capture": "F1", "restore-last": "F2", "delay": "F3"}
     path = tmp_path / "settings.json"
     path.write_text('{"schema":1,"settings":{"global_capture":"Ctrl+J","global_pin":"Ctrl+P"}}')
     config = PreferencesStore(path).current
@@ -107,3 +107,26 @@ def test_builtin_conflict_is_never_replaced(tmp_path):
     with pytest.raises(ShortcutConflict, match="/help") as error:
         registry.apply({"capture": "F1"})
     assert not error.value.replaceable and settings.root == []
+
+
+def test_migrate_delay_and_mosaic_defaults_once(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"schema":3,"settings":{"global_delay":"","mosaic_mode":"rectangle","delay_seconds":8}}')
+    store = PreferencesStore(path)
+    assert not store.warning
+    assert (store.current.global_delay, store.current.mosaic_mode, store.current.delay_seconds) == ("F3", "brush", 8)
+    store.save({"global_delay": "", "mosaic_mode": "rectangle"})
+    store.reload()
+    assert (store.current.global_delay, store.current.mosaic_mode) == ("", "rectangle")
+
+
+def test_preserve_delay_customization_and_prior_f3_assignments(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"schema":3,"settings":{"global_delay":"Ctrl+F8"}}')
+    assert PreferencesStore(path).current.global_delay == "Ctrl+F8"
+    path.write_text('{"schema":3,"settings":{"global_scroll":"F3","global_delay":""}}')
+    store = PreferencesStore(path)
+    assert not store.warning
+    assert (store.current.global_scroll, store.current.global_delay) == ("F3", "")
+    with pytest.raises(ValueError):
+        store.save({"global_scroll": "F3", "global_delay": "F3"})

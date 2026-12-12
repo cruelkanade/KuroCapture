@@ -1,4 +1,10 @@
 {
+  "界面显示": "Display",
+  "截图选区": "Capture region",
+  "关闭设置": "Close settings",
+  "个性化": "Personalization",
+  "开启": "On",
+  "关闭": "Off",
   "重启 KuroCapture": "Restart KuroCapture",
   "请先完成或取消当前任务，再重启 KuroCapture": "Finish or cancel the current task before restarting KuroCapture.",
   "请先完成待确认的设置修改，再重启 KuroCapture": "Finish confirming the pending settings before restarting KuroCapture.",

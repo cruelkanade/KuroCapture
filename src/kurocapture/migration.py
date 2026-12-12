@@ -24,7 +24,7 @@ def _publish(path, text):
 
 
 def _profile(env, paths):
-    from .preferences import PreferencesStore, SCHEMA
+    from .preferences import PreferencesStore, settings_payload
     from .services.ocr_config import OcrConfigStore
     from .services.output import pictures_directory
 
@@ -48,8 +48,7 @@ def _profile(env, paths):
                 previous = pictures_directory() / "ScreenCapture"
                 if previous.is_dir():
                     prefs = replace(prefs, save_directory=str(previous))
-            pending[settings_name] = json.dumps(
-                {"schema": SCHEMA, "settings": asdict(prefs)}, ensure_ascii=False) + "\n"
+            pending[settings_name] = json.dumps(settings_payload(prefs), ensure_ascii=False) + "\n"
         ocr = legacy.config / "ocr.json"
         if os.path.lexists(ocr) and not os.path.lexists(paths.config / ocr.name):
             store = OcrConfigStore(ocr)

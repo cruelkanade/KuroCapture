@@ -9,7 +9,7 @@ fi
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 files="$repo/packaging/deb"
-package_version='0.1.8'
+package_version='0.1.9~beta2'
 python="${KUROCAPTURE_BUILD_PYTHON:-$repo/.venv/bin/python}"
 wheels="${KUROCAPTURE_WHEELHOUSE:-$repo/build/deb-wheels}"
 out="${KUROCAPTURE_DIST:-$repo/dist}"

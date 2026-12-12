@@ -39,7 +39,9 @@ python3 -m venv .venv
 .venv/bin/kurocapture register-desktop
 ```
 
-在 KuroCapture 设置的快捷键页检查 GNOME 冲突，按「确认注册／更新」启用。新配置默认为 F1 截图、F2 恢复上一次。已保存的旧 Ctrl+J 保留。按键需在前台应用实际测试，设置会显示已收到的触发请求。可在托盘禁用并释放绑定。强制退出可能遗留持久化项目，重启 KuroCapture 后可检查和注销。 [GNOME 快捷键指南](https://help.gnome.org/gnome-help/keyboard-shortcuts-set.html)
+在 KuroCapture 设置的快捷键页检查 GNOME 冲突，点击「启用或更新快捷键」。默认使用 F1 区域截图、F2 恢复上一次截图、F3 延时截图。已保存的旧 Ctrl+J 保留。按键需在前台应用实际测试，设置会显示已收到的触发请求。可在托盘禁用并释放绑定。强制退出可能遗留持久化项目，重启 KuroCapture 后可检查和注销。 [GNOME 快捷键指南](https://help.gnome.org/gnome-help/keyboard-shortcuts-set.html)
+
+马赛克默认使用自由画笔，可在「截图」页改回矩形。
 
 验证手动长截图时，先框选滚动内容，再点击长截图按钮，让控制栏留在目标区域外。自行向下滚动。若提示断档，向上回滚直到恢复连续，再继续或点完成，可在结果窗口使用原有标注、保存、贴图和 OCR。动态栏可留在选区外，固定栏也可设置物理高度。快速保存默认写到用户图片目录的 `KuroCapture/`。
 

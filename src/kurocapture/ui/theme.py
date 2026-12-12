@@ -84,7 +84,16 @@ class Theme:
         QToolButton:checked, QToolButton:pressed, QPushButton:checked, QPushButton:pressed {{
             background: {self.active}; border-color: {self.accent_edge};
         }}
-        QToolButton#tool-copy {{ background: {self.active}; border-color: {self.accent_edge}; }}
+        QFrame#captureToolbar QToolButton {{ border-radius: 4px; padding: 2px; }}
+        QFrame#captureToolbar QToolButton:checked {{
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:0.22, stop:0 #ffe328, stop:0.13 #ffe328,
+                                        stop:0.14 #2e496b, stop:1 #2e496b);
+            border-color: #2e496b;
+        }}
+        QToolButton#tool-copy {{ background: #00baf3; border-color: #00baf3; }}
+        QToolButton#tool-copy:hover {{ background: #009aca; }}
+        QToolButton#tool-cancel:hover {{ background: #ffc4cb; }}
+        QFrame#captureProperties QLabel {{ font-weight: 600; }}
         QToolButton::menu-button {{ width: 12px; border-left: 1px solid {self.border}; }}
         QToolButton::menu-arrow, QComboBox::down-arrow {{
             image: url("{chevron}"); width: 9px; height: 6px;
@@ -92,7 +101,7 @@ class Theme:
         QSpinBox::up-button, QSpinBox::down-button {{ width: 0; height: 0; }}
         QMenu {{ padding: 4px; }}
         QMenu::item {{ min-width: 116px; padding: 5px 16px 5px 25px; border-radius: 5px; }}
-        QMenu::item:selected {{ background: {self.active}; }}
+        QMenu::item:selected {{ background: #2e496b; color: white; border-left: 3px solid #ffe328; }}
         QMenu::item:disabled {{ color: {self.muted}; }}
         QMenu::separator {{ height: 1px; margin: 3px 8px; background: {self.border}; }}
         QToolTip {{ color: {self.ink}; background: {self.panel}; border: 1px solid {self.border}; }}
@@ -128,8 +137,8 @@ def _with_accent(base, accent):
     return replace(base, accent=accent, active=active, accent_edge=edge, accent_ink=ink)
 
 
-_DARK = Theme("#202a35", "#17212b", "#ecf4f6", "#9eb0bd", "#435465", "#334654", "#62e2c6")
-_LIGHT = Theme("#f9fbfc", "#ffffff", "#172c36", "#4b6471", "#bccdd3", "#e7f2f4", "#0b7567")
+_DARK = Theme("#202e45", "#22344c", "#ecf5ff", "#c3d6e5", "#475b73", "#355979", "#38d8ff")
+_LIGHT = Theme("#ffffff", "#ffffff", "#243957", "#637890", "#c2cfdd", "#e5f8ff", "#00baf3")
 DARK = _with_accent(_DARK, DEFAULT_ACCENT)
 LIGHT = _with_accent(_LIGHT, DEFAULT_ACCENT)
 PANEL_RADIUS = 9

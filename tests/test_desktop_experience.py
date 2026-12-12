@@ -77,7 +77,8 @@ def test_settings_preview_save_close_reopen(qt_app, tmp_path, monkeypatch):
     window.close()
     assert not window.isVisible()
     window.present(about=True)
-    assert window.isVisible() and window.nav.currentRow() == 7
+    assert window.isVisible() and window.nav.currentRow() == window.nav.count() - 1
+    assert window.stack.currentWidget().isAncestorOf(window.logo)
     window.restore_defaults()
     window.save()
     assert store.current == Preferences()

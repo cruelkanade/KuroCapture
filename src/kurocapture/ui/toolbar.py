@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFontComboBox, QFrame, QScr
 from ..i18n import tr
 from ..annotation.document import Style
 from .icons import icon
+from .sky import Swatch, WidthButton
 from .scale import FlowLayout, UiScale
 from .theme import GAP, GROUP_SIZE, TOOL_SIZE, apply_theme, current_theme
 
@@ -82,11 +83,8 @@ class Toolbar(QWidget):
         colors = self._color_flow = FlowLayout(self.color, (0, 0, 0, 0), px(3))
         self.swatches = {}
         for value in ("#ff535d", "#ffae42", "#ffdd42", "#24b880", "#328afe", "#f182bc", "#ffffff", "#181818"):
-            swatch = QToolButton()
-            swatch.setFixedSize(px(19), px(20))
+            swatch = Swatch(value)
             swatch.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            swatch.setToolTip(value)
-            swatch.setStyleSheet(f"QToolButton {{ background: {value}; border: 1px solid #8794a0; }}")
             swatch.clicked.connect(lambda _checked=False, value=value: self._set_color(value))
             colors.addWidget(swatch)
             self.swatches[value] = swatch
@@ -125,7 +123,11 @@ class Toolbar(QWidget):
         self.controls = (self.color, self.line_width, self.opacity, self.fill,
                          self.font_choice, self.font_size, self.block, self.apply, self.area_mode, self.diameter,
                          self.text_flags, self.text_done)
+        self.width_buttons = [WidthButton(self.line_width, w) for w in (1, 3, 5, 8)]
         for control in (self.tool_label, *self.controls):
+            if control is self.line_width:
+                for preset in self.width_buttons:
+                    self._properties_flow.addWidget(preset)
             self._properties_flow.addWidget(control)
         self._color = "#ff535d"
         self._kind = None
@@ -147,9 +149,11 @@ class Toolbar(QWidget):
             button.setFixedSize(px(GROUP_SIZE if key in GROUPS else TOOL_SIZE), px(TOOL_SIZE))
             button.setIconSize(QSize(px(22), px(22)))
         self.more.setFixedSize(px(TOOL_SIZE), px(TOOL_SIZE))
-        for color, swatch in self.swatches.items():
-            swatch.setFixedSize(px(19), px(20))
-            swatch.setStyleSheet(f"QToolButton {{ background: {color}; border: {px(1)}px solid #8794a0; }}")
+        for swatch in self.swatches.values():
+            swatch.setFixedSize(px(24), px(24))
+            swatch.mark(self._color)
+        for preset in self.width_buttons:
+            preset.setFixedSize(px(32), px(24))
         self.hex.setFixedWidth(px(78))
         self.hex.setStyleSheet(f"border-bottom: {px(3)}px solid {self._color}")
         self.font_choice.setFixedWidth(px(134))
@@ -207,7 +211,8 @@ class Toolbar(QWidget):
             name = self._active_member.get(key, key)
             if key in GROUPS:
                 button.setToolTip(tr("{v0} · {v1} · 展开选择", v0=tr(GROUPS[key][0]), v1=tr(TOOLS[name])))
-            button.setIcon(icon(name, self._theme.ink, dpr, self.scale.px(22)))
+            ink = "#ffffff" if button.isChecked() or key == "copy" else self._theme.ink
+            button.setIcon(icon(name, ink, dpr, self.scale.px(22)))
         for key, action in self.menu_actions.items():
             action.setIcon(icon(key, self._theme.ink, dpr, self.scale.px(22)))
             action.setChecked(key == self._tool)
@@ -225,7 +230,8 @@ class Toolbar(QWidget):
         for key, action in self._spill_actions.items():
             action.setEnabled(self.buttons[key].isEnabled())
             action.setChecked(self.buttons[key].isChecked())
-            action.setIcon(self.buttons[key].icon())
+            name = self._active_member.get(key, key)
+            action.setIcon(icon(name, self._theme.ink, self.owner.mapping.dpr, self.scale.px(22)))
 
     def _adapt_main(self, width, height):
         key = (width, height, self.scale.percent)
@@ -302,6 +308,8 @@ class Toolbar(QWidget):
 
     def _set_color(self, name):
         self._color = name
+        for swatch in self.swatches.values():
+            swatch.mark(name)
         if self.hex.text().casefold() != name.casefold():
             self.hex.setText(name.upper())
         self.hex.setStyleSheet(f"border-bottom: {self.scale.px(3)}px solid {name}")
@@ -353,6 +361,8 @@ class Toolbar(QWidget):
         if selected in ("mosaic", "solid") and self.area_mode.currentData() == "brush":
             allowed = (*allowed, 9)
         inline = self.owner._dialog is not None
+        for preset in self.width_buttons:
+            preset.setVisible(1 in allowed)
         for index, control in enumerate(self.controls):
             control.setVisible(index in allowed or (index == 7 and kind is not None and not inline)
                                or (index == 11 and inline))

@@ -7,7 +7,7 @@ import re
 import shutil
 import stat
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from time import time_ns
 from uuid import uuid4
@@ -273,9 +273,9 @@ class Storage:
         return path/name
 
     def backup_settings(self, prefs):
-        from ..preferences import SCHEMA
+        from ..preferences import settings_payload
 
-        payload = json.dumps({"schema": SCHEMA, "settings": asdict(prefs)}, ensure_ascii=False).encode()
+        payload = json.dumps(settings_payload(prefs), ensure_ascii=False).encode()
         return self._backup(prefs, f"config-{uuid4().hex}.json", payload)
 
     def backup_image(self, prefs, image):

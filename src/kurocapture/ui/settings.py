@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractSpinBox, QApplication, QCheckBox, QColorDialog, QComboBox, QFileDialog,
     QFormLayout, QHBoxLayout, QKeySequenceEdit, QLabel, QLayout, QLineEdit, QListWidget, QMenu, QMessageBox,
-    QPushButton, QScrollArea, QSizePolicy, QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
+    QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from ..i18n import tr
@@ -31,11 +31,12 @@ from ..services.ocr_providers import SecretVault
 from ..services.output import default_directory
 from ..services.storage import MIB, available_directory
 from .scale import FlowLayout, UiScale
+from .sky import Brand, Choices, Heading, Restore, Swatch, Tabs
 from .ocr_settings import OcrSettingsPanel
 from .theme import apply_theme, current_theme, style_widget
 from .tray import app_icon, tray_status
 
-PAGES = ("常规", "快捷键", "外观", "截图", "贴图", "OCR", "存储", "关于", "长截图", "诊断", "GIF")
+PAGES = ("常规", "快捷键", "外观", "截图", "贴图", "OCR", "存储", "长截图", "诊断", "GIF", "关于")
 ACCENT_PRESETS = (("樱花粉", DEFAULT_ACCENT), ("雾霾蓝", "#7cabe4"), ("紫罗兰", "#ae99dc"),
                   ("珊瑚橙", "#e7a274"), ("石墨灰", "#a9aeb9"), ("薄荷绿", "#7dc4ae"))
 LABELS = {
@@ -150,12 +151,20 @@ class SettingsWindow(QWidget):
         self.setProperty("restoreAfterCapture", True)
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
-        self.resize(830, 575)
+        self.resize(980, 685)
         self.setMinimumSize(340, 270)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
+        self.brand = Brand(self)
+        self.brand.close_button.setAccessibleName(tr("关闭设置"))
+        self.brand.close_button.setToolTip(tr("关闭设置"))
+        root.addWidget(self.brand)
+        self.sky_theme = current_theme()
+        self.sliders = {}
+        self.choices = {}
+        self.swatch_rows = {}
         content = QHBoxLayout()
         content.setSpacing(0)
         root.addLayout(content, 1)
@@ -164,29 +173,33 @@ class SettingsWindow(QWidget):
         self.sidebar = sidebar
         sidebar.setFixedWidth(166)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(13, 19, 13, 14)
-        brand = QLabel(APP_NAME)
-        brand.setObjectName("settingsBrand")
-        side.addWidget(brand)
+        side.setContentsMargins(12, 8, 12, 8)
         self.nav = QListWidget()
+        self.nav.setItemDelegate(Tabs(self))
+        self.nav.setMouseTracking(True)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.setWordWrap(True)
         self.nav.addItems([tr(page) for page in PAGES])
+        for i in range(self.nav.count()):
+            self.nav.item(i).setToolTip(self.nav.item(i).text())
         side.addWidget(self.nav)
         content.addWidget(sidebar)
         self.stack = QStackedWidget()
         content.addWidget(self.stack, 1)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.page_forms = []
         self._build_pages()
         self.nav.setCurrentRow(0)
         self.nav.currentRowChanged.connect(self._page_selected)
         footer = QWidget()
         footer.setObjectName("settingsFooter")
-        actions = QHBoxLayout(footer)
+        actions = self.footer_actions = QHBoxLayout(footer)
         actions.setContentsMargins(18, 8, 18, 8)
         actions.setSpacing(6)
         self.status = FooterStatus()
+        self.status.setMinimumWidth(54)
         actions.addWidget(self.status, 1)
-        reset = QPushButton(tr("恢复默认"))
+        reset = Restore(tr("恢复默认"))
         reset.setObjectName("settingsReset")
         reset.clicked.connect(self.restore_defaults)
         actions.addWidget(reset)
@@ -272,12 +285,19 @@ class SettingsWindow(QWidget):
     def resizeEvent(self, event):
         scale = self._current_scale
         if scale is not None:
-            self.sidebar.setFixedWidth(min(scale.px(166), max(94, event.size().width()//3)))
+            self._fit_window(scale)
         super().resizeEvent(event)
+
+    def _fit_window(self, scale):
+        self.sidebar.setFixedWidth(min(scale.px(206), max(94, self.width()//3)))
+        self.brand.setVisible(self.height() >= 390)
+        x = min(scale.px(18), max(6, self.width()//45)) if self.width() < 500 else scale.px(18)
+        y = min(scale.px(8), 6) if self.height() < 390 else scale.px(8)
+        self.footer_actions.setContentsMargins(x, y, x, y)
 
     def present(self, about=False):
         if about:
-            self.nav.setCurrentRow(7)
+            self.nav.setCurrentRow(PAGES.index("关于"))
         self.tray_note.setText(tray_status())
         self.showNormal()
         self.raise_()
@@ -290,12 +310,13 @@ class SettingsWindow(QWidget):
         page = QWidget()
         scroll.setWidget(page)
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(23, 18, 23, 20)
-        heading = QLabel(title)
-        heading.setObjectName("settingsHeading")
+        layout.setContentsMargins(21, 12, 24, 18)
+        heading = Heading(title)
         layout.addWidget(heading)
         form = QFormLayout()
-        form.setVerticalSpacing(9)
+        self.page_forms.append(form)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         layout.addLayout(form)
@@ -305,7 +326,27 @@ class SettingsWindow(QWidget):
 
     def _add(self, form, name, label, widget):
         self.controls[name] = widget
-        form.addRow(label, widget)
+        if name in ("theme", "handles", "magnifier", "window_hover", "double_click_copy",
+                    "autostart", "pin_pass", "pin_copy_on_create"):
+            labels = ([widget.itemText(i) for i in range(widget.count())] if name == "theme"
+                      else [tr("开启"), tr("关闭")])
+            field = self.choices[name] = Choices(widget, labels)
+        elif name in ("mask_opacity", "border_width", "pin_opacity", "pin_size", "jpeg_quality",
+                      "gif_fps", "gif_seconds", "annotation_width", "mosaic_block", "brush_diameter"):
+            field = QWidget()
+            row = QHBoxLayout(field)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(18)
+            slider = self.sliders[name] = QSlider(Qt.Orientation.Horizontal)
+            slider.setAccessibleName(label)
+            slider.setRange(widget.minimum(), widget.maximum())
+            slider.valueChanged.connect(widget.setValue)
+            widget.valueChanged.connect(slider.setValue)
+            row.addWidget(slider, 1)
+            row.addWidget(widget)
+        else:
+            field = widget
+        form.addRow(label, field)
         return widget
 
     def _choice(self, form, name, label):
@@ -331,6 +372,16 @@ class SettingsWindow(QWidget):
         entry = QLineEdit()
         entry.setPlaceholderText(placeholder or "#RRGGBB")
         self.controls[name] = entry
+        if name in ("border_color", "annotation_color"):
+            entry.setObjectName("swatchValue")
+            entry.setToolTip(placeholder or "#RRGGBB")
+            swatches = self.swatch_rows[name] = []
+            for color in ("#00baf3", "#ff535d", "#ffcf2d", "#36d995", "#8172fd", "#f58abb", "#34465a"):
+                swatch = Swatch(color)
+                swatch.clicked.connect(lambda _checked=False, value=color: entry.setText(value))
+                swatches.append(swatch)
+                row.addWidget(swatch)
+            entry.textChanged.connect(lambda _: self._mark_swatches())
         row.addWidget(entry)
         button = QPushButton(tr("选色"))
 
@@ -416,20 +467,23 @@ class SettingsWindow(QWidget):
             self._key(f, key, tr(title))
         self._button(f, tr("恢复快捷键默认值"), self._restore_keys)
 
-        f = self._page(tr("外观"))
+        f = self.appearance_form = self._page(tr("界面显示"))
         mode = self._choice(f, "theme", tr("主题"))
         settings_scale = self._choice(f, "settings_scale", tr("设置界面缩放"))
         toolbar_scale = self._choice(f, "toolbar_scale", tr("截图工具栏缩放"))
         toolbar_scale.setToolTip(tr("下次打开截图时生效。"))
-        self._button(f, tr("恢复默认缩放"), lambda: self._reset_scales(settings_scale, toolbar_scale))
-        accent = self._color(f, "accent_color", tr("主题强调色"))
-        self._accent_presets(f, accent)
-        preview_controls = [mode, settings_scale, accent,
+        f.addRow(Heading(tr("截图选区")))
+        preview_controls = [mode, settings_scale,
                             self._color(f, "border_color", tr("选区边框颜色"), tr("留空使用默认边框色")),
-                            self._spin(f, "border_width", tr("边框粗细"), " px"),
                             self._spin(f, "mask_opacity", tr("遮罩不透明度"), "%"),
-                            self._flag(f, "handles", tr("显示八向控制点")),
-                            self._flag(f, "magnifier", tr("显示放大镜"))]
+                            self._flag(f, "magnifier", tr("显示放大镜")),
+                            self._spin(f, "border_width", tr("边框粗细"), " px"),
+                            self._flag(f, "handles", tr("显示八向控制点"))]
+        f.addRow(Heading(tr("个性化")))
+        accent = self._color(f, "accent_color", tr("主题强调色"))
+        preview_controls.append(accent)
+        self._accent_presets(f, accent)
+        self._button(f, tr("恢复默认缩放"), lambda: self._reset_scales(settings_scale, toolbar_scale))
         self.preview = AppearancePreview()
         f.addRow(self.preview)
         for widget in preview_controls:
@@ -500,13 +554,6 @@ class SettingsWindow(QWidget):
         self._button(f, tr("备份配置"), self._backup_settings)
         self._button(f, tr("恢复配置备份…"), self._restore_backup)
 
-        f = self._page(tr("关于 {v0}", v0=APP_NAME))
-        self.logo = QLabel()
-        f.addRow(self.logo)
-        f.addRow(tr("版本"), QLabel(APP_VERSION))
-        self._note(f, tr("独立的 Linux/X11 截图、标注、贴图和离线 OCR 工具。"))
-        self._note(f, tr("MIT 许可。保留 Kapture 原作者 ycwei5 的版权与许可声明。第三方包括 Qt、MSS、NumPy、OpenCV 与 Tesseract。"))
-
         f = self._page(tr("长截图"))
         self._spin(f, "scroll_interval", tr("采集间隔"), " ms")
         self._spin(f, "scroll_header", tr("固定页眉高度"), " px")
@@ -533,6 +580,13 @@ class SettingsWindow(QWidget):
         self._flag(f, "gif_cursor", tr("GIF 录制包含鼠标指针"))
         self._note(f, tr("在选区工具栏开始录制。录制暂存于缓存目录，不录制声音。"))
         self.gif_note = self._note(f, tr("FFmpeg 可用") if shutil.which("ffmpeg") else tr("未找到 FFmpeg，GIF 录制不可用。"))
+
+        f = self._page(tr("关于 {v0}", v0=APP_NAME))
+        self.logo = QLabel()
+        f.addRow(self.logo)
+        f.addRow(tr("版本"), QLabel(APP_VERSION))
+        self._note(f, tr("独立的 Linux/X11 截图、标注、贴图和离线 OCR 工具。"))
+        self._note(f, tr("MIT 许可。保留 Kapture 原作者 ycwei5 的版权与许可声明。第三方包括 Qt、MSS、NumPy、OpenCV 与 Tesseract。"))
 
     def _directory_field(self, form, kind, label):
         wrapper = QWidget()
@@ -825,9 +879,20 @@ class SettingsWindow(QWidget):
             else:
                 widget.setText(value)
             widget.blockSignals(False)
+        for name, slider in self.sliders.items():
+            slider.setValue(self.controls[name].value())
+        for choices in self.choices.values():
+            choices.sync()
         self.status.setText(self.store.warning)
+        self._mark_swatches()
         self._refresh()
         self._ocr_visibility()
+
+    def _mark_swatches(self):
+        for name, swatches in self.swatch_rows.items():
+            value = self.controls[name].text() or self.sky_theme.selection_accent
+            for swatch in swatches:
+                swatch.mark(value)
 
     @Slot()
     def _refresh(self):
@@ -836,32 +901,65 @@ class SettingsWindow(QWidget):
         self.preview.update()
         t = current_theme(values["theme"], values["accent_color"])
         scale = UiScale(values["settings_scale"])
+        preset = self.accent_presets.findData(values["accent_color"].lower())
+        self.accent_presets.setCurrentIndex(max(0, preset))
+        if self._current_scale == scale and self.sky_theme == t:
+            return
+        self.sky_theme = t
+        self.brand.sync(t, scale)
+        self.controls["border_color"].setPlaceholderText(t.selection_accent.upper())
+        self._mark_swatches()
         if self._current_scale != scale:
+            for swatches in self.swatch_rows.values():
+                for swatch in swatches:
+                    swatch.setFixedSize(scale.px(31), scale.px(31))
             self._current_scale = scale
             for layout, margins, gap in self._layout_metrics:
                 layout.setContentsMargins(*(scale.px(value) for value in margins))
                 if gap >= 0:
                     layout.setSpacing(scale.px(gap))
-            self.sidebar.setFixedWidth(min(scale.px(166), max(94, self.width()//3)))
+            for form in self.page_forms:
+                form.setVerticalSpacing(scale.px(17))
+                form.setHorizontalSpacing(scale.px(30))
+            self._fit_window(scale)
+            for i in range(self.appearance_form.rowCount()):
+                item = self.appearance_form.itemAt(i, QFormLayout.ItemRole.LabelRole)
+                if item and item.widget():
+                    item.widget().setMinimumWidth(scale.px(140))
+            self.nav.doItemsLayout()
             self.preview.setMinimumHeight(scale.px(155))
             self.logo.setPixmap(app_icon().pixmap(scale.px(52), scale.px(52)))
-        preset = self.accent_presets.findData(values["accent_color"].lower())
-        self.accent_presets.setCurrentIndex(max(0, preset))
         apply_theme(self, t, scale, f"""
             QWidget#settingsWindow {{ background: {t.panel}; }}
-            QWidget#settingsSidebar, QWidget#settingsFooter {{ background: {t.field}; }}
-            QLabel#settingsBrand {{ font-weight: 700; font-size: 15px; padding: 5px 0 11px; }}
-            QLabel#settingsHeading {{ font-size: 23px; font-weight: 700; padding-bottom: 10px; }}
-            QLabel#settingsNote {{ color: {t.muted}; }}
-            QListWidget {{ border: 0; background: {t.field}; color: {t.ink}; outline: 0; }}
-            QListWidget::item {{ padding: 8px 11px; margin: 2px 0; border-radius: 6px; }}
-            QListWidget::item:hover {{ background: {t.hover}; }}
-            QListWidget::item:selected, QListWidget::item:selected:hover {{
-                background: {t.active}; color: {t.ink};
-            }}
+            QWidget#settingsFooter {{ background: {t.panel}; border-top: 1px solid {t.border}; }}
+            QWidget#settingsSidebar {{ background: {t.panel}; border-right: 1px solid {t.border}; }}
+            QLabel {{ font-size: 15px; font-weight: 600; }}
+            QLabel#settingsHeading {{ font-size: 18px; font-weight: 700; min-height: 38px; padding: 0 16px; }}
+            QLabel#settingsNote {{ color: {t.muted}; font-size: 13px; font-weight: 400; }}
+            QListWidget {{ border: 0; background: {t.panel}; color: {t.ink}; outline: 0; }}
             QStackedWidget, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {t.panel}; }}
-            QPushButton#settingsReset {{ min-height: 23px; }}
+            QPushButton#settingsReset {{ min-height: 30px; min-width: 90px; padding: 6px 15px;
+                                        font-size: 15px; font-weight: bold; }}
+            QComboBox {{ min-width: 124px; min-height: 23px; padding-left: 10px; font-weight: 600; }}
+            QLineEdit, QSpinBox {{ min-height: 21px; }}
+            QLineEdit#swatchValue {{ min-width: 77px; max-width: 80px; }}
+            QCheckBox::indicator {{ width: 17px; height: 17px; border-radius: 3px; }}
+            QCheckBox::indicator:checked {{ background-color: #00baf3; border-color: #00a0d4;
+                image: url("{Path(__file__).with_name('assets')}/check-white.svg"); }}
+            QRadioButton {{ color: {t.ink}; font-size: 14px; font-weight: 600; min-width: 112px;
+                            spacing: 9px; min-height: 33px; }}
+            QRadioButton:hover {{ color: {t.accent_edge}; }}
+            QRadioButton:focus {{ color: {t.accent_edge}; }}
+            QRadioButton::indicator {{ width: 19px; height: 19px; image: url("{Path(__file__).with_name('assets')}/sky-radio-off.svg"); }}
+            QRadioButton::indicator:checked {{ image: url("{Path(__file__).with_name('assets')}/sky-radio-on.svg"); }}
+            QSlider:horizontal {{ min-height: 28px; }}
+            QSlider::groove:horizontal {{ height: 7px; background: {t.border}; border-radius: 3px; }}
+            QSlider::sub-page:horizontal {{ background: #00baf3; border-radius: 3px; }}
+            QSlider::handle:horizontal {{ width: 18px; margin: -7px 0; background: white;
+                                         border: 2px solid #99abc3; border-radius: 10px; }}
+            QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus {{ border-color: #00baf3; }}
         """)
+        self.nav.viewport().update()
         self.status.setMinimumHeight(self.status.fontMetrics().height())
         self.status._elide()
 

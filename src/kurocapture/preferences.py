@@ -9,6 +9,7 @@ from .i18n import tr
 from .config import atomic_text, read_regular_text
 
 SCHEMA = 3
+DEFAULTS_REVISION = 2
 DEFAULT_ACCENT = "#e9a1bd"
 UI_SCALES = (75, 100, 125, 150, 175, 200)
 CHOICES = {
@@ -63,7 +64,7 @@ class Preferences:
     capture_cursor: bool = False
     annotation_color: str = "#ff535d"
     annotation_width: int = 4
-    mosaic_mode: str = "rectangle"
+    mosaic_mode: str = "brush"
     mosaic_block: int = 10
     brush_diameter: int = 46
     pin_size: int = 80
@@ -106,7 +107,7 @@ class Preferences:
     global_recapture: str = ""
     global_restore_pin: str = ""
     global_pass: str = ""
-    global_delay: str = ""
+    global_delay: str = "F3"
     key_copy: str = "Ctrl+C"
     key_save: str = "Ctrl+S"
     key_quick: str = "Ctrl+Shift+S"
@@ -114,6 +115,11 @@ class Preferences:
     key_ocr: str = "Shift+C"
     key_undo: str = "Ctrl+Z"
     key_redo: str = "Ctrl+Y"
+
+
+def settings_payload(preferences):
+    # Keep schema 3 readable on rollback. A saved empty key is now an explicit choice.
+    return {"schema": SCHEMA, "defaults_revision": DEFAULTS_REVISION, "settings": asdict(preferences)}
 
 
 def normalize_shortcut(text: str, *, local=False) -> str:
@@ -171,6 +177,9 @@ def validate_preferences(values, *, repair=False):
         fallback = getattr(default, name)
         try:
             value = _checked(name, values.get(name, fallback), fallback)
+            # An older shortcut takes priority over an implicit delay binding.
+            if name == "global_delay" and name not in values and value in used:
+                value = ""
             if value and name in (LOCAL_KEYS | GLOBAL_KEYS):
                 if value in used:
                     raise ValueError(tr("{v0} 与 {v1} 冲突", v0=value, v1=used[value]))
@@ -207,6 +216,12 @@ class PreferencesStore:
             values = raw if schema == 0 else raw.get("settings")
             if not isinstance(values, dict):
                 raise ValueError(tr("设置内容无效"))
+            if raw.get("defaults_revision", 1) == 1:
+                # Older releases serialized both defaults even when left untouched.
+                if values.get("mosaic_mode") == "rectangle":
+                    del values["mosaic_mode"]
+                if values.get("global_delay") == "":
+                    del values["global_delay"]
             # Existing profiles began with a Chinese-only interface.
             if "language" not in values:
                 values = {**values, "language": "zh_CN"}
@@ -220,8 +235,7 @@ class PreferencesStore:
 
     def save(self, values):
         verified, _ = validate_preferences(values)
-        atomic_text(self.path, json.dumps({"schema": SCHEMA, "settings": asdict(verified)},
-                                          ensure_ascii=False, indent=2) + "\n")
+        atomic_text(self.path, json.dumps(settings_payload(verified), ensure_ascii=False, indent=2) + "\n")
         self.current = verified
         self.warning = ""
         return verified
