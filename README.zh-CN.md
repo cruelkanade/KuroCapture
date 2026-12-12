@@ -3,7 +3,7 @@
 
   # KuroCapture
 
-  面向 Ubuntu GNOME/X11 的截图、标注和手动长截图工具。（都怪PixPin没有Linux版）
+一款给二次元的Linxu截图工具 ciao~
 
   [English](README.md) | 简体中文
 </div>
